@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { readCase } from './cases.service.js';
 import { readExpedientes, updateExpedientes } from './expedientesStore.service.js';
-import { createCaseSummaryGenerator, refreshCaseSummary, summaryInput } from './caseSummary.service.js';
+import { createCaseSummaryGenerator, publicClassification, refreshCaseSummary, summaryInput } from './caseSummary.service.js';
+import { INTEL_POLICY_VERSION } from '../../intel/services/playerIntel.service.js';
 import { publicReport } from './caseReports.service.js';
 import { submitWordpressReport } from '../../reports/services/submitReport.service.js';
 
@@ -42,6 +43,12 @@ try {
   assert.equal(JSON.stringify(first).includes('PRIVATE'), false);
   assert.equal(readExpedientes(rootDir)[0].aiSummary.text, first.payload.case.classification.text);
   assert.equal(readExpedientes(rootDir)[0].aiSummary.intelStatus, 'unavailable');
+  const oldSummary = readExpedientes(rootDir)[0];
+  oldSummary.aiSummary = { ...oldSummary.aiSummary, policyVersion: INTEL_POLICY_VERSION, text: 'Datos de Social Club; historial de sc-cache.' };
+  const oldClassification = publicClassification(oldSummary);
+  assert.equal(oldClassification.text, 'Datos de servicio de datos; historial de servicio de datos.');
+  assert.equal(oldSummary.aiSummary.text, 'Datos de Social Club; historial de sc-cache.', 'Presentation does not rewrite the persisted analysis');
+  assert.equal(calls, 1, 'Removing attribution does not regenerate the analysis');
   await readCase(query);
   assert.equal(calls, 1, 'reloads reuse the persisted summary');
   reports[0].communityVerification = { up: 12, down: 4 };

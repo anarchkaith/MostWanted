@@ -14,7 +14,7 @@ const CAREER_SECTIONS = new Set(['overview', 'stats', 'weapons', 'vehicles', 'aw
 const CAREER_LEVELS = new Set(['basic', 'bronze', 'silver', 'gold', 'platinum']);
 const HTML_ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 
-const UNAVAILABLE = { status: 502, error: 'No se pudo consultar Social Club. Intentá de nuevo en unos minutos.' };
+const UNAVAILABLE = { status: 502, error: 'No se pudo consultar la información del jugador. Intentá de nuevo en unos minutos.' };
 
 function safeAvatarUrl(value) {
   try {

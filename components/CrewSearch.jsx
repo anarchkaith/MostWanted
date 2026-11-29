@@ -124,7 +124,7 @@ export default function CrewSearch({ id, value, onChange, disabled }) {
             isActive={active === index} onChoose={choose} />)}
         </div>
         {loading && <Skeleton label="Buscando crews…" rows={2} />}
-        {!loading && !error && !search.crews.length && <p role="status">Sin coincidencias en Rockstar.</p>}
+        {!loading && !error && !search.crews.length && <p role="status">Sin coincidencias de crews.</p>}
         {error && <p role="alert">{error}</p>}
         {term && <button type="button" className="crew-search__use-typed" onMouseDown={event => event.preventDefault()} onClick={chooseTyped}>
           Usar “<SpecialTextContent>{term}</SpecialTextContent>” como crew

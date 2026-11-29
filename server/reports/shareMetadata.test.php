@@ -101,6 +101,7 @@ $player = ['nickname' => 'Jugador con espacios', 'totalReports' => 3, 'avatar1' 
             'categories' => ['MODDER'], 'evidence' => [['url' => 'https://example.com/a.png']],
             'communityVerification' => ['up' => 2, 'down' => 1]],
     ]];
+check(mw_share_ai_text(['stale' => false, 'text' => 'Datos de Social Club e historial de sc-cache.']) === 'Datos de servicio de datos e historial de servicio de datos.', 'Shared summaries omit data provider attribution without dropping the analysis');
 foreach (['/jugador/Jugador%20con%20espacios', '/usuario/Jugador%20con%20espacios/'] as $path) {
     $response = mw_share_response($path, $template, static function ($endpoint) use ($player) {
         check($endpoint === '/players/lookup?nickname=Jugador%20con%20espacios&with_reports=1&reports_limit=5', 'Request recent reports for the exact player identity');
@@ -177,18 +178,23 @@ $socialOnlyMetadata = mw_share_metadata('/jugador/IlIlIlllIlIllIlx', static func
             ['name' => 'Nombre anterior', 'time' => 100],
         ]];
     }
+    if (str_starts_with($endpoint, '/external/socialclub/players?')) return ['ok' => true, 'accounts' => []];
+    if (str_starts_with($endpoint, '/external/socialclub/career?')) return ['ok' => true, 'hasCareer' => false, 'rows' => []];
     throw new RuntimeException('Unexpected preview lookup: ' . $endpoint, 502);
 });
 check($socialOnlyCalls === [
     '/players/lookup?nickname=IlIlIlllIlIllIlx&with_reports=1&reports_limit=5',
     '/social-cache/n/IlIlIlllIlIllIlx',
     '/social-cache/r/123456789',
+    '/external/socialclub/players?name=IlIlIlllIlIllIlx&crewForRid=123456789',
+    '/external/socialclub/career?rid=123456789&platform=pc&section=overview',
+    '/external/socialclub/career?rid=123456789&platform=pcalt&section=overview',
 ], 'Resolve a reportless player using Social Club data');
-check($socialOnlyMetadata['card']['name'] === 'IlIlIlllIlIllIlx'
-    && $socialOnlyMetadata['card']['reason'] === "RID: 123456789\nOtros nombres: Nombre actual, Nombre anterior",
+check($socialOnlyMetadata['card']['name'] === 'IlIlIlllIlIllIlx' && $socialOnlyMetadata['card']['rid'] === '123456789'
+    && $socialOnlyMetadata['card']['reason'] === 'Otros nombres: Nombre actual, Nombre anterior',
     'Build the reportless card from the Social Club RID and name history');
-check($socialOnlyMetadata['card']['risk'] === 'neutral' && $socialOnlyMetadata['card']['context'] === ''
-    && $socialOnlyMetadata['card']['notice'] === 'Datos de Social Club. Sin reportes publicados.'
+check($socialOnlyMetadata['card']['risk'] === 'neutral' && $socialOnlyMetadata['card']['context'] === 'Sin reportes publicados'
+    && $socialOnlyMetadata['card']['notice'] === 'Sin reportes publicados.'
     && $socialOnlyMetadata['reportUrl'] === null,
     'Do not invent reports or a risk rating for a Social Club-only profile');
 check($socialOnlyMetadata['card']['avatars'] === [
@@ -200,6 +206,186 @@ check(str_starts_with($socialOnlyMetadata['image'], MW_SHARE_ORIGIN . '/share-im
     'Generate a shareable image and clarify the lack of reports');
 $socialOnlyPng = mw_share_card_png($socialOnlyMetadata['card'], static fn() => imagecreatetruecolor(1, 1));
 check(getimagesizefromstring($socialOnlyPng)['mime'] === 'image/png', 'Render a PNG for a Social Club-only profile');
+$crewPayload = ['ok' => true, 'accounts' => [
+    ['rid' => '999', 'crew' => ['id' => '7', 'name' => 'Wrong crew']],
+    ['rid' => '123456789', 'crew' => ['id' => '77691100', 'name' => 'Vigilante Aces', 'tag' => 'aces']],
+], 'crewDetails' => ['status' => 'ready', 'data' => [
+    'crewMotto' => 'One Crew... One Family... One Heart... FOREVER ACES !!',
+    'memberCount' => 62, 'division' => '51-100', 'crewType' => 'rebels', 'isPrivate' => true,
+    'createdAt' => '0001-01-01T00:00:00.000Z', 'privateNotes' => 'do not expose',
+]]];
+$crewFetch = static function ($endpoint) use ($crewPayload) {
+    if (str_starts_with($endpoint, '/external/socialclub/career?')) return ['ok' => true, 'hasCareer' => false, 'rows' => []];
+    if (str_starts_with($endpoint, '/players/lookup?')) return ['ok' => true, 'found' => true, 'player' => [
+        'nickname' => 'Boody9z', 'rid' => '123456789', 'reports' => [], 'totalReports' => 0, 'crews' => [['name' => 'Historical crew']],
+    ]];
+    check($endpoint === '/external/socialclub/players?name=Boody9z&crewForRid=123456789', 'Read the existing internal crew proxy with exact RID');
+    return $crewPayload;
+};
+$crewMetadata = mw_share_metadata('/jugador/Boody9z', $crewFetch);
+$crewCard = $crewMetadata['card'];
+$careerRows = static fn($values) => array_map(static fn($key, $value) => ['key' => $key, 'value' => $value], array_keys($values), array_values($values));
+$careerOverview = $careerRows([
+    'Rank' => '397', 'RP' => '12.3M', 'TOTAL_PLAYING_TIME' => '450:05:34', 'BANK_BALANCE' => '$63.5M',
+    'MPPLY_TOTAL_RACES_WON' => '24', 'MPPLY_TOTAL_RACES_LOST' => '263',
+    'MPPLY_TOTAL_DEATHMATCH_WON' => '7', 'MPPLY_TOTAL_DEATHMATCH_LOST' => '9',
+    'MPPLY_DARTS_TOTAL_WINS' => '5', 'MPPLY_DARTS_TOTAL_MATCHES' => '3',
+    'MPPLY_GOLF_WINS' => '0', 'MPPLY_GOLF_LOSSES' => '0',
+]);
+$careerStats = $careerRows(['MPPLY_KILL_DEATH_RATIO' => '0.90', 'MPPLY_KILLS_PLAYERS' => '342', 'MPPLY_DEATHS_PLAYER' => '380', 'KILLS_PLAYERS' => '9999']);
+$careerCalls = [];
+$enrichedMetadata = mw_share_metadata('/jugador/Militan___', static function ($endpoint) use ($careerOverview, $careerStats, &$careerCalls) {
+    if (str_starts_with($endpoint, '/players/lookup?')) return ['ok' => true, 'found' => true, 'player' => [
+        'nickname' => 'Militan___', 'rid' => '119754021', 'totalReports' => 0, 'reports' => [],
+        'nameHistory' => [['name' => 'Militan___', 'time' => 1748400974], ['name' => 'Another name', 'time' => 1748400975]],
+    ]];
+    if (str_starts_with($endpoint, '/external/socialclub/players?')) return ['ok' => true, 'accounts' => []];
+    parse_str(parse_url($endpoint, PHP_URL_QUERY), $query);
+    check($query['rid'] === '119754021' && $query['platform'] === 'pc', 'Fetch statistics for the exact RID on the default platform');
+    $careerCalls[] = $query['section'];
+    return ['ok' => true, 'hasCareer' => true, 'rows' => $query['section'] === 'overview' ? $careerOverview : $careerStats];
+});
+$research = $enrichedMetadata['card']['research'];
+check($careerCalls === ['overview', 'stats'] && $research['platform'] === 'PC Legacy', 'Only fetch the two relevant sections; never invoke AI');
+check(array_column($research['metrics'], 'value') === ['397', '450 h 05 m', '0,90'], 'Localize the actual rank, duration and player K/D');
+check($research['metrics'][2]['note'] === '342 bajas / 380 muertes', 'Keep player-vs-player deaths separate from unrelated kills');
+check(array_column($research['competitive'], 'value') === ['8,4%', '43,8%']
+    && $research['competitive'][0]['total'] === 287.0, 'Rates retain their denominators and exclude inconsistent or unplayed activities');
+check(!str_contains(json_encode($research), '63.5') && $enrichedMetadata['card']['observedName'] === '28/05/2025', 'Do not publish money or reinterpret another name timestamp');
+$enrichedLayout = mw_share_card_layout($enrichedMetadata['card']);
+check(count($enrichedLayout['panels']) === 5 && $enrichedLayout['height'] <= 900, 'Show available metrics and results without an unbounded canvas');
+$panelImage = imagecreatefromstring(mw_share_card_png($enrichedMetadata['card']));
+foreach ($enrichedLayout['panels'] as $panel) {
+    check((imagecolorat($panelImage, $panel['x'] + 5, $panel['y'] + 5) & 0xFFFFFF) === 0x0F1317, 'Actually render each selected information panel');
+    foreach ($enrichedLayout['blocks'] as $block) {
+        if (!isset($block['x']) || $block['y'] < $panel['y'] || $block['y'] >= $panel['y'] + $panel['height']) continue;
+        if ($block['x'] < $panel['x'] || $block['x'] >= $panel['x'] + $panel['width']) continue;
+        $lines = mw_share_card_lines($block['text'], $block['width'], $block['scale']);
+        $bottom = $block['y'] + ((count($lines) - 1) * 19 + imagefontheight(5)) * $block['scale'];
+        check($block['x'] + $block['width'] <= $panel['x'] + $panel['width'] - 16
+            && $bottom <= $panel['y'] + $panel['height'] - ($panel['rate'] !== null ? 12 : 0), 'Panel text stays inside its box and above its progress bar');
+    }
+}
+imagedestroy($panelImage);
+$priorityCard = $enrichedMetadata['card'];
+$priorityCard['hex'] = 'Las denuncias describen expulsiones. No confirma el uso de mods.';
+$priorityCard['reason'] = str_repeat('A secondary archived name. ', 200);
+$priority = mw_share_card_profile_sections($priorityCard, 218, 420);
+$priorityText = implode("\n", array_column($priority['blocks'], 'text'));
+check(str_contains($priorityText, $priorityCard['hex']) && !str_contains($priorityText, 'RANGO')
+    && !str_contains($priorityText, 'archived name') && $priority['y'] <= 420, 'Preserve HEX and its caution before omitting lower-priority whole sections');
+$partialLog = tempnam(sys_get_temp_dir(), 'mw-career-');
+$previousLog = ini_set('error_log', $partialLog);
+try {
+    $partial = mw_share_player_research('119754021', static function ($endpoint) use ($careerOverview) {
+        if (str_contains($endpoint, 'section=stats')) throw new RuntimeException('Stats offline', 502);
+        return ['ok' => true, 'hasCareer' => true, 'rows' => $careerOverview];
+    });
+    check(count($partial['metrics']) === 2 && count($partial['competitive']) === 2
+        && str_contains(file_get_contents($partialLog), '[share-research]'), 'An optional section failure is logged and preserves the available overview without invented K/D');
+} finally {
+    ini_set('error_log', $previousLog);
+    unlink($partialLog);
+}
+$fallback = mw_share_player_research('119754021', static function ($endpoint) use ($careerRows) {
+    if (str_contains($endpoint, 'platform=pc&')) return ['ok' => true, 'hasCareer' => false, 'rows' => []];
+    return ['ok' => true, 'hasCareer' => true, 'rows' => str_contains($endpoint, 'section=overview')
+        ? $careerRows(['Rank' => '136', 'TOTAL_PLAYING_TIME' => '475:30:42', 'MPPLY_TOTAL_RACES_WON' => '1.2K', 'MPPLY_TOTAL_RACES_LOST' => '300'])
+        : []];
+});
+check($fallback['platform'] === 'PC Enhanced' && $fallback['metrics'][0]['value'] === '136'
+    && $fallback['competitive'][0]['value'] === '~80,0%', 'Fallback keeps platforms separate and qualifies rates derived from abbreviated counters');
+check(mw_share_player_research('invalid', static fn() => throw new LogicException('Invalid RID must not fetch')) === null, 'Never request research for an invalid identity');
+check(mw_share_stat_duration('450:99:00') === null && mw_share_stat_number('$63.5M') === null, 'Invalid clocks and monetary values are not charted as statistics');
+check($crewCard['crew']['name'] === 'Vigilante Aces' && $crewCard['crew']['tag'] === 'aces'
+    && $crewCard['crew']['memberCount'] === 62 && $crewCard['crew']['createdAt'] === '', 'Keep exact crew details and omit the upstream placeholder date');
+check(!str_contains(json_encode($crewCard), 'do not expose'), 'Only include permitted public crew fields');
+check(str_contains($crewCard['reason'], 'Historical crew'), 'Preserve reported affiliations alongside the current crew');
+$crewLayout = mw_share_card_layout($crewCard);
+$crewText = implode("\n", array_merge(array_column($crewLayout['blocks'], 'text'), array_column($crewLayout['crewFacts'], 'text')));
+foreach (['Vigilante Aces [ACES]', 'FOREVER ACES', '62 integrantes', 'Division 51-100', 'Rebeldes', 'Privada'] as $detail) {
+    check(str_contains($crewText, $detail), 'Render relevant crew detail: ' . $detail);
+}
+check(!str_contains($crewText, 'Crew informada por Social Club') && !str_contains($crewText, '0001-01-01'), 'No redundant crew source or invalid date');
+check(array_column($crewLayout['crewFacts'], 'icon') === ['members', 'division', 'type', 'lock'], 'Use the corresponding icon for each available crew fact');
+check(!str_contains($socialOnlyMetadata['description'], 'Social Club')
+    && !str_contains($socialOnlyMetadata['card']['notice'], 'Social Club'), 'Shared copy does not disclose the external source');
+$identityLayout = mw_share_card_layout($socialOnlyMetadata['card']);
+$nameBlock = $identityLayout['blocks'][1];
+$ridBlock = $identityLayout['blocks'][2];
+$nameLineCount = count(mw_share_card_lines($nameBlock['text'], $nameBlock['width'], $nameBlock['scale']));
+$nameBottom = $nameBlock['y'] + (($nameLineCount - 1) * 19 + imagefontheight(5)) * $nameBlock['scale'];
+check($ridBlock['text'] === 'RID: 123456789' && $ridBlock['scale'] === 1 && $ridBlock['color'] === 'muted'
+    && $ridBlock['y'] - $nameBottom === 8, 'RID is small, gray, and directly below the name with an eight-pixel gap');
+$crewPng = mw_share_card_canvas_png($crewCard, static function ($url, $kind) {
+    check($kind === 'crew' && str_contains($url, '/77691100/publish/emblem/'), 'Load the emblem from the verified crew ID');
+    $photo = imagecreatetruecolor(20, 20);
+    imagefill($photo, 0, 0, imagecolorallocate($photo, 200, 100, 50));
+    return $photo;
+});
+$crewImage = imagecreatefromstring($crewPng);
+$emblemSlot = $crewLayout['crewEmblems'][0];
+check((imagecolorat($crewImage, $emblemSlot['x'] + 40, $emblemSlot['y'] + 40) & 0xFFFFFF) === 0xC86432, 'Crew emblem appears in the generated card');
+check((imagecolorat($crewImage, $emblemSlot['x'] + 96, $emblemSlot['y'] + 52) & 0xFFFFFF) === 0xC86432
+    && (imagecolorat($crewImage, $emblemSlot['x'] + 52, $emblemSlot['y'] + 96) & 0xFFFFFF) === 0xC86432,
+    'The enlarged crew emblem occupies more than the previous 80-pixel box in both directions');
+foreach ($crewLayout['blocks'] as $block) {
+    if (!isset($block['x'])) continue;
+    check($block['x'] >= $emblemSlot['x'] + $emblemSlot['width'] + 24
+        && $block['x'] + $block['width'] <= 1145, 'Crew text respects the enlarged emblem and the right content edge');
+}
+foreach ($crewLayout['crewFacts'] as $fact) {
+    $visiblePixels = 0;
+    for ($dy = 0; $dy <= 18; $dy++) {
+        for ($dx = 0; $dx <= 18; $dx++) {
+            if ((imagecolorat($crewImage, $fact['x'] + $dx, $fact['y'] + $dy) & 0xFFFFFF) === 0xAAB9CC) $visiblePixels++;
+        }
+    }
+    check($visiblePixels >= 10, 'Crew fact icons are actually drawn in the PNG');
+}
+imagedestroy($crewImage);
+$changedCrewPayload = $crewPayload;
+$changedCrewPayload['crewDetails']['data']['crewMotto'] = 'Updated motto';
+$changedCrew = mw_share_metadata('/jugador/Boody9z', static function ($endpoint) use ($crewFetch, $changedCrewPayload) {
+    return str_starts_with($endpoint, '/external/') ? $changedCrewPayload : $crewFetch($endpoint);
+});
+check($changedCrew['image'] !== $crewMetadata['image'], 'Crew changes invalidate the share-image revision');
+check(mw_share_player_crew('Boody9z', '444', static fn() => $crewPayload) === null, 'Never associate crews by name or a different RID');
+$minimalCrew = mw_share_player_crew('Boody9z', '123', static fn() => [
+    'ok' => true, 'accounts' => [['rid' => '123', 'crew' => ['id' => '7', 'name' => 'Minimal crew']]],
+    'crewDetails' => ['status' => 'ready', 'data' => []],
+]);
+check($minimalCrew['memberCount'] === null && $minimalCrew['privacy'] === '' && $minimalCrew['motto'] === '',
+    'Missing crew fields stay absent, never zero members or invented privacy');
+$longCrewCard = $crewCard;
+$longCrewCard['crew']['motto'] = str_repeat('A long complete crew motto. ', 30);
+$longCrewCard['evidenceImages'] = ['https://i.ibb.co/example/crew-evidence.png'];
+$longCrewLayout = mw_share_card_layout($longCrewCard);
+$lastCrewBlock = end($longCrewLayout['blocks']);
+check($longCrewLayout['evidence'][0]['y'] > $lastCrewBlock['y']
+    + count(mw_share_card_lines($lastCrewBlock['text'], $lastCrewBlock['width'], $lastCrewBlock['scale'])) * 19 * $lastCrewBlock['scale'],
+    'Evidence remains below the full crew text even with a long motto');
+$socialCrew = mw_share_metadata('/jugador/Boody9z', static function ($endpoint) use ($crewPayload) {
+    if (str_starts_with($endpoint, '/players/lookup?')) return ['ok' => true, 'found' => false];
+    if (str_starts_with($endpoint, '/social-cache/n/')) return ['ok' => true, 'id' => '123456789', 'name' => 'Boody9z'];
+    if (str_starts_with($endpoint, '/social-cache/r/')) return ['ok' => true, 'names' => [['name' => 'Boody9z', 'time' => 200]]];
+    return $crewPayload;
+});
+check($socialCrew['card']['crew']['id'] === '77691100' && $socialCrew['card']['risk'] === 'neutral'
+    && str_contains($socialCrew['card']['notice'], 'Sin reportes publicados.'), 'Reportless players include verified crew data without invented reports or risk');
+$crewFailureLog = tempnam(sys_get_temp_dir(), 'mw-crew-');
+$previousCrewLog = ini_set('error_log', $crewFailureLog);
+try {
+    $failedCrew = mw_share_metadata('/jugador/Boody9z', static function ($endpoint) use ($crewFetch) {
+        if (str_starts_with($endpoint, '/external/')) throw new RuntimeException('Crew service unavailable', 502);
+        return $crewFetch($endpoint);
+    });
+    check($failedCrew['card']['crew'] === null && str_contains($failedCrew['card']['reason'], 'Historical crew'), 'Crew failures retain known profile information');
+    check(str_contains(file_get_contents($crewFailureLog), '[share-crew]'), 'Log optional crew failures explicitly');
+} finally {
+    ini_set('error_log', $previousCrewLog);
+    unlink($crewFailureLog);
+}
 $ridOnlyMetadata = mw_share_metadata('/jugador/123456789', static function ($endpoint) {
     if (str_starts_with($endpoint, '/players/lookup?')) return ['ok' => true, 'found' => false, 'player' => null];
     if ($endpoint === '/social-cache/r/123456789') {
@@ -207,8 +393,8 @@ $ridOnlyMetadata = mw_share_metadata('/jugador/123456789', static function ($end
     }
     throw new RuntimeException('Unexpected RID-only lookup: ' . $endpoint, 502);
 });
-check($ridOnlyMetadata['card']['name'] === 'Jugador por RID'
-    && $ridOnlyMetadata['card']['reason'] === 'RID: 123456789',
+check($ridOnlyMetadata['card']['name'] === 'Jugador por RID' && $ridOnlyMetadata['card']['rid'] === '123456789'
+    && $ridOnlyMetadata['card']['reason'] === '',
     'Resolve reportless numeric player links directly by RID');
 $png = mw_share_card_png($playerMetadata['card']);
 $dimensions = getimagesizefromstring($png);
@@ -294,14 +480,15 @@ try {
     unlink($discordLog);
 }
 check(meta_value(mw_share_html($template, $aiMetadata), 'og:site_name') === 'MostWanted', 'Retain site attribution outside the profile title');
-check(!str_contains(json_encode($aiMetadata['card']), 'Resumen guardado'), 'Keep AI summary out of the image');
+check(str_contains(implode("\n", array_column(mw_share_card_layout($aiMetadata['card'])['blocks'], 'text')), 'Resumen guardado'),
+    'Show the saved HEX analysis when it fits without invoking AI');
 check($aiMetadata['card']['reasonLabel'] === '', 'Do not spend image space on a redundant details heading');
 check(str_contains($aiMetadata['card']['context'], '#42'), 'Keep latest report identity in the image');
 $changedAi = $withAi;
 $changedAi['aiSummary']['text'] = 'Nuevo resumen actualizado del jugador.';
 $changedAiMetadata = mw_share_metadata('/jugador/Test', static fn() => ['ok' => true, 'found' => true, 'player' => $changedAi]);
 check($changedAiMetadata['description'] !== $aiMetadata['description'], 'AI updates change metadata text');
-check($changedAiMetadata['image'] === $aiMetadata['image'], 'AI text changes do not needlessly regenerate complementary image');
+check($changedAiMetadata['image'] !== $aiMetadata['image'], 'A changed saved HEX analysis refreshes the image revision');
 $withAi['aiSummary']['stale'] = true;
 $staleAi = mw_share_metadata('/jugador/Test', static fn() => ['ok' => true, 'found' => true, 'player' => $withAi]);
 check(!str_contains($staleAi['description'], 'Resumen guardado'), 'Never publish an outdated AI summary as current');
@@ -327,7 +514,7 @@ if ($previousSite === false) putenv('MOSTWANTED_TWITTER_SITE');
 else putenv('MOSTWANTED_TWITTER_SITE=' . $previousSite);
 check(mw_share_report_summary(['communityVerification' => ['up' => 1, 'down' => 0]])['verification'] === '1 voto a favor / 0 en contra', 'Use singular vote count');
 $emptyCard = $noReports['card'];
-check($emptyCard['reason'] === '' && $emptyCard['reasonLabel'] === '' && $emptyCard['context'] === ''
+check($emptyCard['reason'] === '' && $emptyCard['reasonLabel'] === '' && $emptyCard['context'] === 'Sin reportes publicados'
     && $emptyCard['stats'] === '' && $emptyCard['avatars'] === [], 'Omit absent RID, crews, categories, labels, dates, votes, evidence and avatar');
 $longAi = $withAi;
 $longText = str_repeat('Resumen completo con datos reales. ', 60);
@@ -349,6 +536,40 @@ check($avatarCalls === 1, 'Include available avatar');
 $renderedAvatar = imagecreatefromstring($withAvatarPng);
 check((imagecolorat($renderedAvatar, 1060, 150) & 0xFFFFFF) === 0x00FF00, 'Avatar pixels appear beside the player identity');
 imagedestroy($renderedAvatar);
+$alphaPhoto = imagecreatetruecolor(3, 1);
+imagealphablending($alphaPhoto, false);
+foreach ([51, 127, 102] as $x => $alpha) {
+    imagesetpixel($alphaPhoto, $x, 0, imagecolorallocatealpha($alphaPhoto, 180, 120, 60, $alpha));
+}
+$rockstarUrl = 'https://prod.cloud.rockstargames.com/members/sc/6266/123/publish/gta5/mpchars/0.png';
+mw_share_normalize_avatar_alpha($alphaPhoto, $rockstarUrl);
+foreach ([0, 127, 85] as $x => $alpha) {
+    check(((imagecolorat($alphaPhoto, $x, 0) >> 24) & 127) === $alpha, 'Match the 5/3 opacity correction, retaining transparency at edges');
+    check((imagecolorat($alphaPhoto, $x, 0) & 0xFFFFFF) === 0xB4783C, 'Do not alter avatar RGB values');
+}
+imagedestroy($alphaPhoto);
+$semiTransparentPhoto = static function () {
+    $photo = imagecreatetruecolor(20, 20);
+    imagealphablending($photo, false);
+    imagefill($photo, 0, 0, imagecolorallocatealpha($photo, 180, 120, 60, 51));
+    return $photo;
+};
+$alphaCard = $avatarCard;
+$alphaCard['avatars'] = [$rockstarUrl];
+$alphaRender = imagecreatefromstring(mw_share_card_canvas_png($alphaCard, $semiTransparentPhoto));
+check((imagecolorat($alphaRender, 1060, 150) & 0xFFFFFF) === 0xB4783C, 'Normalize Rockstar avatar pixels before compositing onto the dark card');
+imagedestroy($alphaRender);
+$customRender = imagecreatefromstring(mw_share_card_canvas_png($avatarCard, $semiTransparentPhoto));
+check((imagecolorat($customRender, 1060, 150) & 0xFFFFFF) !== 0xB4783C, 'Do not normalize unrelated custom avatar transparency');
+imagedestroy($customRender);
+$alphaCard['avatars'] = [];
+$alphaCard['evidenceImages'] = [$rockstarUrl];
+$alphaLayout = mw_share_card_layout($alphaCard);
+$evidenceSlot = $alphaLayout['evidence'][0];
+$evidenceRender = imagecreatefromstring(mw_share_card_canvas_png($alphaCard, $semiTransparentPhoto));
+check((imagecolorat($evidenceRender, $evidenceSlot['x'] + (int) ($evidenceSlot['width'] / 2),
+    $evidenceSlot['y'] + (int) ($evidenceSlot['height'] / 2)) & 0xFFFFFF) !== 0xB4783C, 'Never normalize evidence transparency even with a Rockstar URL');
+imagedestroy($evidenceRender);
 foreach (['http://i.ibb.co/a.png', 'https://127.0.0.1/a.png', 'https://example.com/a.png', 'https://i.ibb.co@localhost/a.png'] as $url) {
     try {
         mw_share_avatar_bytes($url);

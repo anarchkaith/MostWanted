@@ -1,6 +1,7 @@
 import { inferReportIntent } from '../../shared/reportIntent.js';
 import { unwrapMarkdownFence } from '../../components/markdownUtils.js';
 import { readApiResponse } from './jsonResponse.js';
+import { publicDataText } from '../../shared/publicDataText.js';
 
 const normalizeMessages = (messages = []) => (
   Array.isArray(messages)
@@ -106,5 +107,5 @@ export async function requestAssistantReply({
     .find(value => typeof value === 'string' && value.trim());
   const content = reply && unwrapMarkdownFence(reply.trim()).trim();
   if (!content) throw new Error('H.E.X. devolvió una respuesta vacía o con un formato inválido.');
-  return content;
+  return publicDataText(content);
 }

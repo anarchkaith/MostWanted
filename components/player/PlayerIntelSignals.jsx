@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import ErrorAlert from '../ui/ErrorAlert';
 import Skeleton from '../ui/Skeleton';
+import { publicDataText } from '../../shared/publicDataText.js';
 import { fetchPlayerIntel } from '../../src/services/socialClubCareer';
 
 const SEVERITY_LABELS = { alta: 'Alta', media: 'Media', baja: 'Baja' };
@@ -61,7 +62,7 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
 
       {state.status === 'loading' && <Skeleton label="Analizando incongruencias…" rows={2} />}
       {state.status === 'error' && <ErrorAlert error={state.error} onRetry={() => setAttempt(value => value + 1)} />}
-      {state.status === 'ready' && !intel.found && <p className="player-intel__empty">No se encontró la cuenta en Social Club.</p>}
+      {state.status === 'ready' && !intel.found && <p className="player-intel__empty">No se encontró la cuenta del jugador.</p>}
 
       {state.status === 'ready' && intel.found && <>
         {total > 0 && <div className="player-intel__meter" role="img"
@@ -101,7 +102,7 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
           También hay señales en {otherPlatforms.map(entry => `${entry.label} (${entry.total})`).join(', ')}.
         </p>}
         {intel.limitations?.length > 0 && <ul className="player-intel__limits">
-          {intel.limitations.map(text => <li key={text}>{text}</li>)}
+          {intel.limitations.map(text => <li key={text}>{publicDataText(text)}</li>)}
         </ul>}
         <p className="player-intel__note">Las métricas son informativas. Solo se señalan límites verificables; el dinero no se evalúa. Una incongruencia puede ser un error de la fuente, no prueba uso de mods. No encontrar señales tampoco descarta su uso.</p>
       </>}

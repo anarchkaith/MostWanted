@@ -318,8 +318,9 @@
 }
 
 .dz-crews__emblem {
-  width: 52px;
-  height: 52px;
+  width: clamp(64px, 8vw, 80px);
+  height: auto;
+  aspect-ratio: 1;
   flex: none;
   object-fit: contain;
   background: var(--color-black);

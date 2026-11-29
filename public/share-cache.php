@@ -30,7 +30,9 @@ function mw_share_cached($key, callable $generate, $revision = null) {
 }
 
 function mw_share_cached_fetch($endpoint) {
-    $namespace = (getenv('WORDPRESS_API_BASE_URL') ?: 'https://kaithsrebels.com') . ':' . filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'share-metadata.php');
+    $namespace = (getenv('WORDPRESS_API_BASE_URL') ?: 'https://kaithsrebels.com') . ':'
+        . filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'share-metadata.php') . ':'
+        . filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'share-research.php');
     return mw_share_cached('source:' . $namespace . ':' . $endpoint, static function () use ($endpoint) {
         $data = mw_share_fetch($endpoint);
         if (($data['ok'] ?? null) !== true) throw new RuntimeException('Invalid WordPress cache source.', 502);

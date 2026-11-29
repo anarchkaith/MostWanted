@@ -24,7 +24,7 @@ test('the deployed HTML 404 becomes an explicit deployment diagnostic, never a p
   await assert.rejects(fetchOwnedReports({
     endpoint, request: async () => new Response('<!DOCTYPE html><pre>Cannot GET /api/reports/mine</pre>', { status: 404 }),
   }), error => {
-    assert.match(error.message, /HTTP 404.*desplegar.*backend.*\/api\/reports\/mine/);
+    assert.match(error.message, /HTTP 404.*actualizar el servicio de reportes/);
     assert.doesNotMatch(error.message, /Unexpected token/);
     return true;
   });

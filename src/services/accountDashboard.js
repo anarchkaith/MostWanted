@@ -10,7 +10,7 @@ export function validateAccountDashboard(payload) {
         || !Array.isArray(item.reportIds) || item.reportIds.some(id => !Number.isSafeInteger(id) || id < 1)
         || !Array.isArray(item.sessions) || item.sessions.length !== item.sessionCount
         || item.sessions.some(session => !date(session.expiresAt)))) {
-    throw new Error('El panel recibió datos inválidos. Actualiza el backend y el plugin WordPress.');
+    throw new Error('El panel recibió datos inválidos. Actualizá el servicio de reportes.');
   }
   return payload;
 }

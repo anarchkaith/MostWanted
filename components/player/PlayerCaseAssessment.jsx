@@ -6,6 +6,7 @@ import Skeleton from '../ui/Skeleton';
 import ErrorAlert from '../ui/ErrorAlert';
 import { formatCaseDate } from '../../src/services/casePresentation';
 import SpecialTextContent from '../ui/SpecialTextContent';
+import { publicDataText } from '../../shared/publicDataText.js';
 
 function withSpecialText(Tag) {
   return function SpecialTextMarkdownElement({ children, ...props }) {
@@ -62,14 +63,14 @@ export function PlayerCaseClassification({ classification, text, loading, waitin
     <h3>Análisis HEX</h3>
     {loading && !text ? <Skeleton label="Cargando análisis HEX…" rows={6} /> : text ? <>
       <div className="case-classification__text">
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={markdownComponents}>{text}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={markdownComponents}>{publicDataText(text)}</ReactMarkdown>
       </div>
       <p className="case-muted">Resumen generado por HEX · {classification.reportCount} reporte(s) · {formatCaseDate(classification.updatedAt, true)}</p>
       {classification.intelStatus === 'partial' && <p className="case-muted">HEX utilizó información parcial del jugador; algunas fuentes no estuvieron disponibles.</p>}
       {classification.intelStatus === 'unavailable' && <p className="case-muted">Este análisis solo incluye los reportes; los datos externos del jugador no estuvieron disponibles.</p>}
     </> : null}
     {classification?.stale && text && <p className="case-muted" role="status">Resumen pendiente de actualizar.</p>}
-    {classification?.error && <p className="rfm-submit-error" role="alert">{classification.error}</p>}
+    {classification?.error && <p className="rfm-submit-error" role="alert">{publicDataText(classification.error)}</p>}
     {summaryError && <ErrorAlert error={summaryError} onRetry={onRetry} retryLabel="Actualizar análisis" />}
     {!loading && !summaryError && (classification?.pending || waiting) && <Skeleton label="Generando análisis HEX…" rows={3} />}
   </section>;

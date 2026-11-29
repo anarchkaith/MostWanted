@@ -206,7 +206,7 @@ export default function PlayerResearchStats({ rid }) {
     <section className="player-research" aria-labelledby="player-research-title" aria-busy={state.status === 'loading'}>
       <header className="player-research__header">
         <div>
-          <p className="player-research__eyebrow">Social Club · Investigación</p>
+          <p className="player-research__eyebrow">Investigación del jugador</p>
           <h3 id="player-research-title"><SpecialText>Estadísticas de carrera</SpecialText></h3>
         </div>
         <CyberSelect id="player-research-platform" aria-label="Plataforma" value={platform}
@@ -230,7 +230,6 @@ export default function PlayerResearchStats({ rid }) {
         {model.overview.length > 0 && <section className="player-research__section">
           <div className="player-research__section-heading">
             <h4>Resumen de carrera</h4>
-            <span>Datos informados por Social Club</span>
           </div>
           <dl className="player-research__overview">
             {model.overview.map((row, index) => <div key={`${row.key}-${index}`}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}

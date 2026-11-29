@@ -65,7 +65,7 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     addAvatar(report.avatar1, time, source);
     addAvatar(report.avatar2, time, source);
   }
-  const current = 'Social Club';
+  const current = 'Perfil del jugador';
   addName(profile?.name, profile?.lastSeenUnix, current);
   for (const entry of list(profile?.nameHistory)) addName(entry?.name, entry?.time, current);
   for (const alias of list(profile?.aliases)) addName(alias, 0, current);

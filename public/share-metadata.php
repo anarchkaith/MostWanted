@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'share-card.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'share-research.php';
 
 const MW_SHARE_ORIGIN = 'https://mostwanted.kaithsrebels.com';
 
@@ -63,10 +64,17 @@ function mw_share_risk_key($value) {
     return strtolower($text);
 }
 
-function mw_share_risk($reports) {
+function mw_share_conduct_scores() {
+    static $normalized = null;
+    if ($normalized !== null) return $normalized;
     $scores = json_decode(file_get_contents(__DIR__ . DIRECTORY_SEPARATOR . 'share-conduct-scores.json'), true, 512, JSON_THROW_ON_ERROR);
     $normalized = [];
     foreach ($scores as $label => $score) $normalized[mw_share_risk_key($label)] = $score;
+    return $normalized;
+}
+
+function mw_share_risk($reports) {
+    $normalized = mw_share_conduct_scores();
     $risk = 0;
     foreach ($reports as $report) {
         $level = 0;
@@ -84,6 +92,7 @@ function mw_share_ai_text($summary) {
     if (!is_array($summary) || ($summary['stale'] ?? true) !== false || !is_string($summary['text'] ?? null)) return '';
     $text = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/u', '$1', $summary['text']);
     $text = preg_replace('/[*_`#~]+/u', '', $text);
+    $text = preg_replace('/\b(?:Social\s*Club(?:\s*Plus)?|sc-cache(?:\.com)?|WordPress|BattlEye)\b/iu', 'servicio de datos', $text);
     return mw_share_text($text);
 }
 
@@ -177,6 +186,7 @@ function mw_share_social_cache_player($identity, callable $fetch) {
         'nickname' => $nickname,
         'rid' => $rid,
         'aliases' => array_map(static fn($entry) => ['alias' => $entry['name']], $names),
+        'nameHistory' => $names,
         'crews' => [],
         'avatar1' => 'https://prod.cloud.rockstargames.com/members/sc/6266/' . rawurlencode($rid) . '/publish/gta5/mpchars/0.png',
         'avatar2' => 'https://prod.cloud.rockstargames.com/members/sc/6266/' . rawurlencode($rid) . '/publish/gta5/mpchars/1.png',
@@ -184,6 +194,46 @@ function mw_share_social_cache_player($identity, callable $fetch) {
         'reports' => [],
         'socialClubOnly' => true,
     ];
+}
+
+function mw_share_player_crew($nickname, $rid, callable $fetch) {
+    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/D', $nickname) || !ctype_digit($rid)) return null;
+    try {
+        $data = $fetch('/external/socialclub/players?' . http_build_query([
+            'name' => $nickname, 'crewForRid' => $rid,
+        ], '', '&', PHP_QUERY_RFC3986));
+        if (($data['ok'] ?? null) !== true || !is_array($data['accounts'] ?? null)) {
+            throw new RuntimeException('Invalid Social Club crew response.', 502);
+        }
+        foreach ($data['accounts'] as $account) {
+            if (!is_array($account) || (string) ($account['rid'] ?? '') !== $rid) continue;
+            $crew = $account['crew'] ?? null;
+            if (!is_array($crew) || !ctype_digit((string) ($crew['id'] ?? ''))) return null;
+            $name = mw_share_text($crew['name'] ?? '');
+            if ($name === '') return null;
+            $details = $data['crewDetails'] ?? [];
+            if (!in_array($details['status'] ?? '', ['ready', 'not_found'], true)) {
+                error_log('[share-crew] Crew details unavailable for RID ' . $rid);
+            }
+            $facts = ($details['status'] ?? '') === 'ready' && is_array($details['data'] ?? null) ? $details['data'] : [];
+            return [
+                'id' => (string) $crew['id'], 'name' => $name, 'tag' => mw_share_text($crew['tag'] ?? ''),
+                'motto' => mw_share_text($facts['crewMotto'] ?? ''),
+                'memberCount' => is_int($facts['memberCount'] ?? null) && $facts['memberCount'] >= 0 ? $facts['memberCount'] : null,
+                'division' => mw_share_text($facts['division'] ?? ''),
+                'type' => [
+                    'chatterBoxes' => 'Conversadores', 'thrillSeekers' => 'Buscadores de emociones',
+                    'rebels' => 'Rebeldes', 'soldiers' => 'Soldados', 'allStars' => 'Estrellas',
+                ][$facts['crewType'] ?? ''] ?? '',
+                'privacy' => !empty($facts['isOpen']) ? 'Publica' : (!empty($facts['isPrivate']) ? 'Privada' : ''),
+                'createdAt' => preg_match('/^(20\d{2}-\d{2}-\d{2})T/', $facts['createdAt'] ?? '', $date) ? $date[1] : '',
+            ];
+        }
+        return null;
+    } catch (RuntimeException $error) {
+        error_log('[share-crew] Crew omitted: ' . $error->getMessage());
+        return null;
+    }
 }
 
 function mw_share_metadata($path, callable $fetch) {
@@ -246,6 +296,7 @@ function mw_share_metadata($path, callable $fetch) {
         }
         $nickname = mw_share_text($player['nickname'] ?? '');
         if ($nickname === '') throw new RuntimeException('Missing player name.', 502);
+        $currentCrew = mw_share_player_crew($nickname, mw_share_rid($player), $fetch);
         $count = isset($player['totalReports']) ? max(0, (int) $player['totalReports']) : null;
         if (!is_array($player['reports'] ?? null)) throw new RuntimeException('Missing player reports for preview.', 502);
         $reports = array_values(array_filter($player['reports'], 'is_array'));
@@ -255,15 +306,17 @@ function mw_share_metadata($path, callable $fetch) {
         $aliases = array_values(array_filter($aliases, static fn($alias) => strcasecmp($alias, $nickname) !== 0));
         $crews = mw_share_identity_names(array_merge([$player['crews'] ?? []], array_column($reports, 'crews')), ['name', 'nombre']);
         $tags = mw_share_identity_names(array_column($reports, 'labels'), ['label', 'name']);
+        $scores = mw_share_conduct_scores();
+        usort($tags, static fn($a, $b) => ($scores[mw_share_risk_key($b)] ?? 0) <=> ($scores[mw_share_risk_key($a)] ?? 0));
         $summary = $latest !== null ? mw_share_report_summary($latest) : null;
         $aiText = mw_share_ai_text($player['aiSummary'] ?? null);
+        $research = mw_share_player_research(mw_share_rid($player), $fetch);
         $countText = $count !== null ? $count . ($count === 1 ? ' reporte registrado' : ' reportes registrados') : '';
         $description = $aiText !== '' ? $aiText : ($summary['reason'] ?? '');
         if ($description === '' && $countText !== '') $description = $countText . '.';
-        if ($socialClubOnly) $description = 'Perfil de Social Club. Sin reportes publicados.';
+        if ($socialClubOnly) $description = 'Perfil del jugador. Sin reportes publicados.';
         $details = [];
         foreach ([
-            'RID' => mw_share_text($player['rid'] ?? ''),
             'Otros nombres' => implode(', ', $aliases),
             'Crews' => implode(', ', $crews),
         ] as $label => $value) {
@@ -296,9 +349,10 @@ function mw_share_metadata($path, callable $fetch) {
                 }, array_slice($reports, 0, 5)),
             ],
         ], [
-            'heading' => '', 'name' => $nickname,
+            'heading' => '', 'name' => $nickname, 'rid' => mw_share_rid($player),
             'risk' => mw_share_risk($reports),
             'context' => mw_share_join([
+                $count === 0 ? 'Sin reportes publicados' : $countText,
                 isset($latest['id']) ? 'Ultimo reporte #' . $latest['id'] : '',
                 $summary['categories'] ?? '',
             ], ' | '),
@@ -307,8 +361,12 @@ function mw_share_metadata($path, callable $fetch) {
             'tags' => $tags,
             'stats' => $summary !== null ? mw_share_join([$summary['evidence'], $summary['verification']], ' | ') : '',
             'avatars' => mw_share_avatars($player),
+            'crew' => $currentCrew,
+            'research' => $research,
+            'hex' => $reports ? $aiText : '',
+            'observedName' => mw_share_observed_name($player),
             'evidenceImages' => mw_share_evidence_images($latest ?? []),
-            'notice' => $socialClubOnly ? 'Datos de Social Club. Sin reportes publicados.' : '',
+            'notice' => $socialClubOnly ? 'Sin reportes publicados.' : '',
             'responsive' => true,
         ]);
     }
@@ -514,6 +572,23 @@ function mw_share_decode_response($body, $status) {
 
 function mw_share_fetch($endpoint) {
     if (!function_exists('curl_init')) throw new RuntimeException('PHP cURL is required for link previews.', 503);
+    if (str_starts_with($endpoint, '/external/socialclub/players?') || str_starts_with($endpoint, '/external/socialclub/career?')) {
+        $handle = curl_init('https://mw-api.kaithsrebels.com/api' . $endpoint);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => str_starts_with($endpoint, '/external/socialclub/career?') ? 4 : 18,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_FOLLOWLOCATION => false,
+        ]);
+        $body = curl_exec($handle);
+        $status = curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+        $error = curl_error($handle);
+        curl_close($handle);
+        if ($body === false) throw new RuntimeException('Player data preview connection failed: ' . $error, 502);
+        return mw_share_decode_response($body, $status);
+    }
     if (preg_match('~^/social-cache/(n|r)/([^/?#]+)$~D', $endpoint, $match)) {
         $kind = $match[1];
         $identifier = rawurldecode($match[2]);

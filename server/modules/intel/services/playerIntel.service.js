@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { publicDataText } from '../../../../shared/publicDataText.js';
 import { fetchScCacheAliases, fetchScCacheRidByName } from '../../../reportes/store.js';
 import { buildCareerMetrics, detectCareerSignals, formatMoney, sortSignals } from './careerSignals.js';
 
@@ -99,7 +100,7 @@ export function createPlayerIntel({
     if (!account || account.rid !== resolvedRid) {
       ({ account, ok: accountOk } = await findAccount(currentName, resolvedRid));
     }
-    if (!accountOk) limitations.push('No se pudo consultar la cuenta de Social Club.');
+    if (!accountOk) limitations.push('No se pudo consultar la cuenta del jugador.');
 
     const careers = await Promise.all(socialClub.platforms.map(platform => loadPlatform(resolvedRid, platform)));
     const failed = careers.filter(entry => !entry.ok).map(entry => PLATFORM_LABELS[entry.platform]);
@@ -175,7 +176,7 @@ export function toIntelDigest(intel) {
     rid: intel.identity.rid,
     nombreActual: intel.identity.nickname,
     historialNombres: intel.identity.names.slice(0, 12).map(entry => ({ nombre: entry.name, desde: isoDate(entry.time) })),
-    crewSocialClub: intel.identity.socialClub?.crew
+    crew: intel.identity.socialClub?.crew
       ? { nombre: intel.identity.socialClub.crew.name, tag: intel.identity.socialClub.crew.tag }
       : null,
     carreras: intel.platforms.map(({ label, metrics }) => ({
@@ -202,14 +203,17 @@ export function toIntelDigest(intel) {
       detalle: entry.detail,
       umbral: entry.threshold,
     })),
-    limitaciones: intel.limitations,
+    limitaciones: intel.limitations.map(publicDataText),
   };
 }
 
 export function sanitizeIntelDigest(digest) {
   if (!digest) return null;
+  const { crewSocialClub, ...neutralDigest } = digest;
   return {
-    ...digest,
+    ...neutralDigest,
+    crew: digest.crew ?? crewSocialClub ?? null,
+    limitaciones: (digest.limitaciones || []).map(publicDataText),
     carreras: digest.carreras.map(career => {
       const clean = { ...career };
       delete clean.dineroSinOrigen;
@@ -221,7 +225,8 @@ export function sanitizeIntelDigest(digest) {
 }
 
 export const INTEL_PROMPT_RULES = [
-  'La INTELIGENCIA DEL JUGADOR proviene de Social Club y sc-cache (fuentes no oficiales).',
+  'La INTELIGENCIA DEL JUGADOR reúne identidad, historial de nombres, crew y estadísticas para analizar junto con los reportes.',
+  'No menciones proveedores, servicios externos, dominios ni claves técnicas de origen de los datos. Referite a la información del jugador y sus limitaciones sin atribuirla a un proveedor.',
   'Solo se marcan límites verificables; una incongruencia también puede ser un error de la fuente y nunca demuestra uso de mods.',
   'No uses el dinero, su saldo, ingresos, gastos ni procedencia como señal de incongruencia o argumento de sospecha de mods: son datos informativos.',
   'K/D, precisión, tiros a la cabeza, RP por hora y cambios de nombre son información neutral: valores altos o cambios frecuentes no prueban trampas ni justifican nuevas señales.',

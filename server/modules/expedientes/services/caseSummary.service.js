@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { publicDataText } from '../../../../shared/publicDataText.js';
 import { hasAiProvider, requestAiGenerate } from '../../../ai/client.js';
 import { INTEL_POLICY_VERSION, INTEL_PROMPT_RULES, sanitizeIntelDigest } from '../../intel/services/playerIntel.service.js';
 import { updateExpedientes } from './expedientesStore.service.js';
@@ -38,7 +39,7 @@ export function publicClassification(item, reports = item.caseSnapshot?.reports 
     ? (!snapshot?.digest ? 'unavailable' : snapshot.complete === false || snapshot.digest.limitaciones?.length ? 'partial' : 'complete')
     : null);
   return {
-    text: compatible ? summary?.text || null : null,
+    text: compatible ? publicDataText(summary?.text) || null : null,
     updatedAt: summary?.updatedAt || null,
     reportCount: summary?.reportCount || 0,
     stale: !matches || !compatible,
@@ -59,7 +60,7 @@ export function createCaseSummaryGenerator({ config }) {
         stream: false,
         prompt: [
           intel
-            ? 'Analiza en español los reportes de este jugador junto con su inteligencia de Social Club para la sección Clasificación.'
+            ? 'Analiza en español los reportes de este jugador junto con toda su información disponible para la sección Clasificación.'
             : 'Resume en español los reportes de este jugador para la sección Clasificación.',
           intel
             ? 'Escribe de 120 a 240 palabras en Markdown, con párrafos breves y negritas cuando aporten claridad, sin envolver la respuesta en un bloque de código. Usa solo los datos proporcionados. Dedica un párrafo a las señales estadísticas y otro a cómo encajan o no con los reportes.'
@@ -135,7 +136,7 @@ export async function refreshCaseSummary({ rootDir, id, generate, logger = conso
       ...previous, token: null, pendingUntil: null,
       error, retryAfter: error ? new Date(Date.now() + RETRY_MS).toISOString() : null,
       ...(!error && unchanged ? {
-        text: text.trim(), fingerprint: job.inputFingerprint,
+        text: publicDataText(text.trim()), fingerprint: job.inputFingerprint,
         policyVersion: INTEL_POLICY_VERSION,
         updatedAt: new Date().toISOString(), reportCount: job.reports.length,
         intelStatus: job.intelStatus,

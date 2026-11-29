@@ -34,6 +34,14 @@ assert.equal(result.payload.agent.tool, 'read_all_reports');
 assert.equal(result.payload.agent.reportCount, 3);
 
 const config = { assistantName: 'H.E.X.', creator: 'Most Wanted', appContext: 'reportes', tone: 'claro', extraInstructions: '' };
+const attributedReply = await executeChatUseCase({
+  config, body: { messages: [{ role: 'user', content: 'Analizá el perfil.' }] },
+  generate: async ({ payload }) => {
+    assert.match(payload.prompt, /No nombres proveedores de datos/);
+    return { ok: true, status: 200, payload: { response: 'Social Club informa una crew; sc-cache muestra dos nombres.' } };
+  },
+});
+assert.equal(attributedReply.payload.response, 'servicio de datos informa una crew; servicio de datos muestra dos nombres.');
 const intelReports = [
   { id: 7, usuario: 'Sazxinxxx', rid: 166688426, categoria: 'dinero', motivo: 'lluvia de dinero', fecha: '2026-04-02', crews: ['Crew Norte'] },
   { id: 8, usuario: 'OtroJugador', rid: '45869978', categoria: 'modder', motivo: 'godmode', fecha: '2026-04-03', crews: ['crew norte'] },

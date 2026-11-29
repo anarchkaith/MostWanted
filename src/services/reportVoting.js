@@ -36,7 +36,7 @@ export async function registerReportVote({ request, storage, input, user, logger
     storage.setItem('mostwanted_user_votes', JSON.stringify({ ...votes, [vote.reportId]: vote.voteType }));
   } catch (error) {
     logger.error('[reports] El voto se guardó, pero no se pudo actualizar su copia local.', error);
-    warning = 'El voto se guardó en WordPress, pero no se pudo actualizar su copia local.';
+    warning = 'El voto se guardó, pero no se pudo actualizar su copia local.';
   }
   return { ...result, warning };
 }

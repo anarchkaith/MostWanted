@@ -7,7 +7,7 @@ export async function fetchOwnedReports({ endpoint, page = 1, signal, request = 
     headers: { Accept: 'application/json' },
   });
   if (response.status === 404) {
-    throw new Error('El backend no tiene disponible la consulta de mis reportes (HTTP 404). Es necesario desplegar la versión actualizada del backend con /api/reports/mine y el plugin WordPress 0.6.4 o posterior.');
+    throw new Error('La consulta de tus reportes no está disponible (HTTP 404). Es necesario actualizar el servicio de reportes.');
   }
   const payload = await readApiResponse(response, 'No se pudieron consultar tus reportes.');
   if (payload.ok !== true || !Array.isArray(payload.items) || typeof payload.hasMore !== 'boolean' ||

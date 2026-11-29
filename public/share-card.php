@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'share-avatar.php';
+
 function mw_share_card_lines($text, $width, $scale) {
     $encoded = iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $text);
     if ($encoded === false) throw new RuntimeException('Cannot encode preview card text.', 502);
@@ -7,11 +9,73 @@ function mw_share_card_lines($text, $width, $scale) {
     return $text === '' ? [] : explode("\n", wordwrap($encoded, $columns, "\n", true));
 }
 
+function mw_share_card_profile_sections($card, $y, $limit) {
+    $blocks = [];
+    $panels = [];
+    $hex = $card['hex'] ?? '';
+    if ($hex !== '') {
+        $extract = '';
+        foreach (preg_split('/(?<=[.!?])\s+/u', $hex) as $sentence) {
+            $candidate = trim($extract . ' ' . $sentence);
+            if (count(mw_share_card_lines($candidate, 1090, 1)) > 4) break;
+            $extract = $candidate;
+        }
+        $height = count(mw_share_card_lines($extract, 1090, 1)) * 19 + 58;
+        if ($extract !== '' && $y + $height <= $limit) {
+            $blocks[] = ['text' => $extract === $hex ? 'ANALISIS HEX' : 'ANALISIS HEX / EXTRACTO', 'y' => $y, 'width' => 1090, 'scale' => 1, 'color' => 'muted'];
+            $blocks[] = ['text' => $extract, 'y' => $y + 24, 'width' => 1090, 'scale' => 1, 'color' => 'white'];
+            $blocks[] = ['text' => 'Analisis orientativo: no confirma el uso de mods.', 'y' => $y + $height - 26, 'width' => 1090, 'scale' => 1, 'color' => 'muted'];
+            $y += $height + 12;
+        }
+    }
+    $appendRow = static function ($heading, $items) use (&$y, &$blocks, &$panels, $limit) {
+        if (!$items) return;
+        $count = count($items);
+        $width = (int) floor((1090 - ($count - 1) * 18) / $count);
+        $height = 0;
+        foreach ($items as $item) {
+            $height = max($height, 16 + count(mw_share_card_lines($item['label'], $width - 32, 1)) * 19
+                + count(mw_share_card_lines($item['value'], $width - 32, 2)) * 38
+                + count(mw_share_card_lines($item['note'], $width - 32, 1)) * 19 + (isset($item['rate']) ? 14 : 0));
+        }
+        if ($y + 24 + $height + 16 > $limit) return;
+        $blocks[] = ['text' => $heading, 'y' => $y, 'width' => 1090, 'scale' => 1, 'color' => 'muted'];
+        $y += 24;
+        foreach ($items as $index => $item) {
+            $x = 55 + $index * ($width + 18);
+            $panels[] = ['x' => $x, 'y' => $y, 'width' => $width, 'height' => $height, 'rate' => $item['rate'] ?? null];
+            $textY = $y + 8;
+            foreach ([['label', 1, 'muted'], ['value', 2, 'white'], ['note', 1, 'muted']] as [$key, $scale, $color]) {
+                if ($item[$key] === '') continue;
+                $blocks[] = ['text' => $item[$key], 'x' => $x + 16, 'y' => $textY, 'width' => $width - 32, 'scale' => $scale, 'color' => $color];
+                $textY += count(mw_share_card_lines($item[$key], $width - 32, $scale)) * 19 * $scale;
+            }
+        }
+        $y += $height + 16;
+    };
+    $research = $card['research'] ?? null;
+    if ($research !== null) {
+        $appendRow('ACTIVIDAD REGISTRADA / ' . strtoupper($research['platform']), $research['metrics']);
+        $appendRow('RESULTADOS COMPETITIVOS / % DE VICTORIAS', $research['competitive']);
+    }
+    $history = trim(($card['reason'] ?? '') . (!empty($card['observedName']) ? "\nNombre observado: " . $card['observedName'] : ''));
+    $height = count(mw_share_card_lines($history, 1090, 1)) * 19 + 12;
+    if ($history !== '' && $y + $height <= $limit) {
+        $blocks[] = ['text' => $history, 'y' => $y, 'width' => 1090, 'scale' => 1, 'color' => 'muted'];
+        $y += $height;
+    }
+    return ['blocks' => $blocks, 'panels' => $panels, 'y' => $y];
+}
+
 function mw_share_card_layout($card) {
     $y = 30;
     $blocks = [];
     $tags = [];
     $avatars = [];
+    $crewEmblems = [];
+    $crewFacts = [];
+    $panels = [];
+    $profile = !empty($card['responsive']);
     $avatarUrls = array_slice($card['avatars'] ?? [], 0, 2);
     $avatarLeft = 1145 - count($avatarUrls) * 170 - max(0, count($avatarUrls) - 1) * 16;
     foreach ($avatarUrls as $index => $url) {
@@ -27,29 +91,90 @@ function mw_share_card_layout($card) {
         [$card['stats'], 2, 'white'],
         [$card['notice'], 1, 'muted'],
     ] as $index => [$text, $scale, $color]) {
+        if ($profile && in_array($index, [4, 5, 7], true)) continue;
         if ($index === 6 && !empty($card['tags'])) {
             $x = 55;
             $rowHeight = 0;
+            $tagRows = 1;
             foreach ($card['tags'] as $tag) {
                 $lines = mw_share_card_lines($tag, 1058, 1);
                 $width = min(1090, max(array_map('strlen', $lines)) * 9 + 20);
                 $height = count($lines) * 19 + 10;
-                if ($x + $width > 1145) { $x = 55; $y += $rowHeight + 8; $rowHeight = 0; }
+                if ($x + $width > 1145) {
+                    if ($profile && $tagRows >= 2) break;
+                    $tagRows++;
+                    $x = 55; $y += $rowHeight + 8; $rowHeight = 0;
+                }
                 $tags[] = ['text' => $tag, 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height, 'scale' => 1];
                 $x += $width + 8;
                 $rowHeight = max($rowHeight, $height);
             }
             $y += $rowHeight + 14;
         }
+        if ($index === 6 && !empty($card['crew'])) {
+            $crew = $card['crew'];
+            $top = max($y, 218);
+            $y = $top;
+            $emblemSize = 104;
+            $crewTextX = 55 + $emblemSize + 24;
+            $crewTextWidth = 1145 - $crewTextX;
+            $crewEmblems[] = [
+                'url' => 'https://prod.cloud.rockstargames.com/crews/sc/6266/' . $crew['id'] . '/publish/emblem/emblem_256.png',
+                'x' => 55, 'y' => $top, 'width' => $emblemSize, 'height' => $emblemSize,
+            ];
+            foreach ([
+                ['CREW: ' . $crew['name'] . ($crew['tag'] !== '' ? ' [' . strtoupper($crew['tag']) . ']' : ''), 2, 'white'],
+                [$crew['motto'], 1, 'muted'],
+            ] as [$crewText, $crewScale, $crewColor]) {
+                $lines = mw_share_card_lines($crewText, $crewTextWidth, $crewScale);
+                if (!$lines) continue;
+                $blocks[] = ['text' => $crewText, 'x' => $crewTextX, 'y' => $y, 'width' => $crewTextWidth, 'scale' => $crewScale, 'color' => $crewColor];
+                $y += count($lines) * 19 * $crewScale + 10;
+            }
+            $factX = $crewTextX;
+            $factHeight = 0;
+            foreach ([
+                ['members', $crew['memberCount'] !== null ? $crew['memberCount'] . ' integrantes' : ''],
+                ['division', $crew['division'] !== '' ? 'Division ' . $crew['division'] : ''],
+                ['type', $crew['type']],
+                [$crew['privacy'] === 'Privada' ? 'lock' : 'globe', $crew['privacy']],
+                ['calendar', $crew['createdAt'] !== '' ? 'Creada ' . $crew['createdAt'] : ''],
+            ] as [$icon, $factText]) {
+                if ($factText === '') continue;
+                $lines = mw_share_card_lines($factText, $crewTextWidth - 28, 1);
+                $factWidth = max(array_map('strlen', $lines)) * 9 + 28;
+                if ($factX + $factWidth > 1145) { $factX = $crewTextX; $y += $factHeight + 8; $factHeight = 0; }
+                $crewFacts[] = ['icon' => $icon, 'text' => $factText, 'x' => $factX, 'y' => $y, 'width' => $factWidth];
+                $factHeight = max($factHeight, count($lines) * 19);
+                $factX += $factWidth + 18;
+            }
+            $y += $factHeight;
+            $y = max($y, $top + $emblemSize) + 18;
+        }
         if ($index === 4 && $avatars) $y = max($y, 218);
         $width = $avatars && $y < 218 ? $avatarLeft - 55 - 20 : 1090;
         $lines = mw_share_card_lines($text, $width, $scale);
         if (!$lines) continue;
         $blocks[] = ['text' => $text, 'y' => $y, 'width' => $width, 'scale' => $scale, 'color' => $color];
-        $y += count($lines) * 19 * $scale + 18;
+        $hasRid = $index === 2 && !empty($card['rid']);
+        $y += count($lines) * 19 * $scale + ($hasRid ? 8 : 18);
+        if ($hasRid) {
+            $y -= (19 - imagefontheight(5)) * $scale;
+            $ridText = 'RID: ' . $card['rid'];
+            $ridWidth = $avatars && $y < 218 ? $avatarLeft - 55 - 20 : 1090;
+            $blocks[] = ['text' => $ridText, 'y' => $y, 'width' => $ridWidth, 'scale' => 1, 'color' => 'muted'];
+            $y += count(mw_share_card_lines($ridText, $ridWidth, 1)) * 19 + 18;
+        }
     }
     $evidence = [];
     $urls = array_slice($card['evidenceImages'] ?? [], 0, 3);
+    if ($profile) {
+        $y = max($y, $avatars ? 218 : $y);
+        $sections = mw_share_card_profile_sections($card, $y, 848 - ($urls ? 312 : 0));
+        $blocks = array_merge($blocks, $sections['blocks']);
+        $panels = $sections['panels'];
+        $y = $sections['y'];
+    }
     if ($urls) {
         $y += 12;
         $height = max(300, min(360, 610 - $y));
@@ -60,7 +185,7 @@ function mw_share_card_layout($card) {
         $y += $height;
     }
     $bottomPadding = !empty($card['responsive']) ? 52 : 20;
-    return ['height' => max(630, $y + $bottomPadding), 'blocks' => $blocks, 'evidence' => $evidence, 'avatars' => $avatars, 'tags' => $tags];
+    return ['height' => max(630, $y + $bottomPadding), 'blocks' => $blocks, 'panels' => $panels, 'evidence' => $evidence, 'avatars' => $avatars, 'crewEmblems' => $crewEmblems, 'crewFacts' => $crewFacts, 'tags' => $tags];
 }
 
 function mw_share_card_photo($image, $photo, $x, $y, $boxWidth, $boxHeight, $accent) {
@@ -71,6 +196,39 @@ function mw_share_card_photo($image, $photo, $x, $y, $boxWidth, $boxHeight, $acc
     $top = $y + (int) (($boxHeight - $height) / 2);
     imagecopyresampled($image, $photo, $left, $top, 0, 0, $width, $height, imagesx($photo), imagesy($photo));
     mw_share_card_corners($image, $left - 4, $top - 4, $width + 8, $height + 8, $accent);
+}
+
+function mw_share_card_icon($image, $icon, $x, $y, $color) {
+    if ($icon === 'members') {
+        imagefilledellipse($image, $x + 9, $y + 4, 6, 6, $color);
+        imagefilledellipse($image, $x + 9, $y + 13, 10, 7, $color);
+        imageellipse($image, $x + 3, $y + 5, 4, 4, $color);
+        imageellipse($image, $x + 15, $y + 5, 4, 4, $color);
+        imageline($image, $x, $y + 10, $x, $y + 15, $color);
+        imageline($image, $x + 18, $y + 10, $x + 18, $y + 15, $color);
+    } elseif ($icon === 'division') {
+        foreach ([[1, 10], [7, 6], [13, 1]] as [$left, $top]) {
+            imagefilledrectangle($image, $x + $left, $y + $top, $x + $left + 3, $y + 16, $color);
+        }
+    } elseif ($icon === 'type') {
+        imagepolygon($image, [$x + 9, $y, $x + 17, $y + 3, $x + 15, $y + 12, $x + 9, $y + 17, $x + 3, $y + 12, $x + 1, $y + 3], $color);
+        imageline($image, $x + 9, $y + 4, $x + 9, $y + 12, $color);
+        imageline($image, $x + 5, $y + 8, $x + 13, $y + 8, $color);
+    } elseif ($icon === 'lock') {
+        imagearc($image, $x + 9, $y + 6, 10, 10, 180, 360, $color);
+        imagerectangle($image, $x + 3, $y + 7, $x + 15, $y + 17, $color);
+        imagefilledellipse($image, $x + 9, $y + 11, 3, 3, $color);
+        imageline($image, $x + 9, $y + 11, $x + 9, $y + 14, $color);
+    } elseif ($icon === 'globe') {
+        imageellipse($image, $x + 9, $y + 9, 17, 17, $color);
+        imageellipse($image, $x + 9, $y + 9, 7, 17, $color);
+        imageline($image, $x + 1, $y + 9, $x + 17, $y + 9, $color);
+    } elseif ($icon === 'calendar') {
+        imagerectangle($image, $x + 1, $y + 3, $x + 17, $y + 17, $color);
+        imageline($image, $x + 1, $y + 7, $x + 17, $y + 7, $color);
+        imageline($image, $x + 5, $y, $x + 5, $y + 5, $color);
+        imageline($image, $x + 13, $y, $x + 13, $y + 5, $color);
+    }
 }
 
 function mw_share_card_palette($risk) {
@@ -187,6 +345,7 @@ function mw_share_card_canvas_png($card, $loadImage = null) {
                 try {
                     $avatar = $loadImage($slot['url'], 'avatar');
                     try {
+                        mw_share_normalize_avatar_alpha($avatar, $slot['url']);
                         mw_share_card_photo($image, $avatar, $slot['x'], $slot['y'], $slot['width'], $slot['height'], $red);
                     } finally {
                         imagedestroy($avatar);
@@ -195,11 +354,39 @@ function mw_share_card_canvas_png($card, $loadImage = null) {
                     error_log('[share-avatar] Avatar omitted: ' . $error->getMessage());
                 }
             }
+            foreach ($layout['crewEmblems'] as $slot) {
+                try {
+                    $emblem = $loadImage($slot['url'], 'crew');
+                    try {
+                        mw_share_card_photo($image, $emblem, $slot['x'], $slot['y'], $slot['width'], $slot['height'], $red);
+                    } finally {
+                        imagedestroy($emblem);
+                    }
+                } catch (RuntimeException $error) {
+                    error_log('[share-crew] Emblem omitted: ' . $error->getMessage());
+                }
+            }
         }
         $colors = ['red' => $red, 'white' => $white, 'muted' => $muted];
+        $panelColor = imagecolorallocate($image, 15, 19, 23);
+        foreach ($layout['panels'] as $panel) {
+            imagefilledrectangle($image, $panel['x'], $panel['y'], $panel['x'] + $panel['width'], $panel['y'] + $panel['height'], $panelColor);
+            imagerectangle($image, $panel['x'], $panel['y'], $panel['x'] + $panel['width'], $panel['y'] + $panel['height'], $detail);
+            if ($panel['rate'] !== null) {
+                $left = $panel['x'] + 16;
+                $top = $panel['y'] + $panel['height'] - 12;
+                $width = $panel['width'] - 32;
+                imagefilledrectangle($image, $left, $top, $left + $width, $top + 5, $detail);
+                if ($panel['rate'] > 0) imagefilledrectangle($image, $left, $top, $left + (int) round($width * $panel['rate']), $top + 5, $muted);
+            }
+        }
         foreach ($layout['blocks'] as $block) {
-            mw_share_card_text($image, $block['text'], 55, $block['y'], $block['width'], $block['scale'],
+            mw_share_card_text($image, $block['text'], $block['x'] ?? 55, $block['y'], $block['width'], $block['scale'],
                 $block['text'] === 'MOSTWANTED' ? $background : $colors[$block['color']]);
+        }
+        foreach ($layout['crewFacts'] as $fact) {
+            mw_share_card_icon($image, $fact['icon'], $fact['x'], $fact['y'], $muted);
+            mw_share_card_text($image, $fact['text'], $fact['x'] + 28, $fact['y'], $fact['width'] - 28, 1, $muted);
         }
         foreach ($layout['tags'] as $tag) {
             $x = $tag['x']; $y = $tag['y']; $right = $x + $tag['width'] - 1; $bottom = $y + $tag['height'] - 1;

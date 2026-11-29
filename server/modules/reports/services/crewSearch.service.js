@@ -44,6 +44,6 @@ export async function searchCrews({ query, fetchImpl = fetch, logger = console }
     return { status: 200, payload: { ok: true, crews } };
   } catch (error) {
     logger.error('[reports] No se pudo buscar crews.', { message: error.message });
-    return { status: 502, payload: { ok: false, error: 'No se pudo buscar crews en Rockstar. Intentá de nuevo en unos minutos.' } };
+    return { status: 502, payload: { ok: false, error: 'No se pudo buscar crews. Intentá de nuevo en unos minutos.' } };
   }
 }

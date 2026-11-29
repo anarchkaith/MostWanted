@@ -9,6 +9,7 @@ import { requestAssistantReply } from '../src/services/assistantChat';
 import CyberButtonLabel from './ui/CyberButtonLabel';
 import SpecialTextContent from './ui/SpecialTextContent';
 import { useTerminalText } from './ui/useTerminalText';
+import { publicDataText } from '../shared/publicDataText.js';
 
 const HEX_LOGO_RED = '/HEX_LOGO_RED.png';
 const IA_ENDPOINT = getIaChatEndpoint();
@@ -331,14 +332,14 @@ export default function AIAssistantBubble({ isAuthenticated = false, onSessionEx
                     )}
                   </span>
                   {message.role === 'assistant' ? (
-                    <AssistantReply text={message.content} animate={message.typewriter === true} />
+                    <AssistantReply text={publicDataText(message.content)} animate={message.typewriter === true} />
                   ) : (
                     <p>{message.content}</p>
                   )}
                   <button
                     type="button"
                     className={`ai-bubble__copy-btn${copiedIdx === index ? ' ai-bubble__copy-btn--copied' : ''}`}
-                    onClick={() => copyMessage(message.content, index)}
+                    onClick={() => copyMessage(message.role === 'assistant' ? publicDataText(message.content) : message.content, index)}
                     aria-label="Copiar mensaje"
                   >
                     <SpecialTextContent>{copiedIdx === index ? '✓ copiado' : 'copiar'}</SpecialTextContent>

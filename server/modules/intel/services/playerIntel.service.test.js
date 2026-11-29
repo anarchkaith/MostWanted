@@ -42,7 +42,7 @@ test('unifica identidad, crew, carrera y señales, y lo cachea solo si está com
   assert.match(payload.signature, /^[0-9a-f]{16}$/);
 
   const digest = toIntelDigest(payload);
-  assert.equal(digest.crewSocialClub.nombre, 'Kaith Rebels');
+  assert.equal(digest.crew.nombre, 'Kaith Rebels');
   assert.deepEqual(digest.historialNombres.map(entry => entry.nombre), ['Sazxinxxx', 'OldSaz']);
   assert.equal(digest.carreras[0].saldo, '$288.8M');
   assert.equal(digest.carreras[0].ingresosTotales, '$312.5M');
@@ -79,6 +79,20 @@ test('los cambios de nombre se conservan sin sospechas y los digests antiguos pi
   assert.equal(Object.hasOwn(clean.carreras[0], 'dineroSinOrigen'), false);
   assert.equal(Object.hasOwn(clean.carreras[0], 'ingresosPorHora'), false);
   assert.equal(legacy.carreras[0].dineroSinOrigen, '$260.5M', 'La lectura no modifica el digest recibido');
+});
+
+test('los digests guardados conservan crew y limitaciones sin atribución a proveedores', () => {
+  const legacy = {
+    crewSocialClub: { nombre: 'Crew Norte', tag: 'NORTE' },
+    carreras: [], señales: [],
+    limitaciones: ['No se pudo consultar Social Club.', 'sc-cache no está disponible.'],
+  };
+  const clean = sanitizeIntelDigest(legacy);
+  assert.deepEqual(clean.crew, legacy.crewSocialClub);
+  assert.equal(Object.hasOwn(clean, 'crewSocialClub'), false);
+  assert.equal(clean.limitaciones.length, 2);
+  assert.doesNotMatch(JSON.stringify(clean), /Social Club|sc-cache/);
+  assert.equal(legacy.limitaciones[0], 'No se pudo consultar Social Club.');
 });
 
 test('una plataforma caída deja el análisis incompleto, sin caché y con la limitación explicada', async () => {

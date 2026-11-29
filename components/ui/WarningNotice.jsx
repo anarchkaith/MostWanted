@@ -3,6 +3,7 @@
  * Displays as a small, dismissible notification that doesn't interrupt the user.
  */
 import { useState } from 'react';
+import { publicDataText } from '../../shared/publicDataText.js';
 
 const WARNING_MESSAGES = {
   'reports_source_unavailable': 'Los datos de reportes no están disponibles en este momento. Se muestran datos anteriores.',
@@ -30,7 +31,7 @@ export default function WarningNotice({ error, onDismiss }) {
   return (
     <div className="warning-notice" role="status" aria-live="polite">
       <span className="warning-notice__icon">⚠</span>
-      <span className="warning-notice__text">{message}</span>
+      <span className="warning-notice__text">{publicDataText(message)}</span>
       <button
         type="button"
         className="warning-notice__close"

@@ -1,5 +1,6 @@
 ﻿import { getAssistantReply, requestAiGenerate } from '../client.js';
 import { toSafeText } from '../utils.js';
+import { publicDataText } from '../../../shared/publicDataText.js';
 import { executeReportTool } from '../reportTools.js';
 import { inferReportIntent } from '../../../shared/reportIntent.js';
 import { INTEL_PROMPT_RULES, toIntelDigest } from '../../modules/intel/services/playerIntel.service.js';
@@ -62,6 +63,7 @@ function buildChatPrompt(messages, config, reportesContextText = '') {
     `Contexto: ${config.appContext}.`,
     `Responde siempre en espanol con un tono ${config.tone}.`,
     'Usa Markdown directamente cuando ayude a la lectura; no envuelvas toda la respuesta en un bloque de codigo. Reserva los bloques de codigo para ejemplos de codigo.',
+    'No nombres proveedores de datos ni reveles servicios, dominios o claves de origen de la información del jugador.',
     config.extraInstructions,
     reportesContextText,
   ].filter(Boolean).join(' ');
@@ -174,7 +176,7 @@ export async function executeChatUseCase({
     ok: true,
     status: upstreamResult.status,
     payload: {
-      response: getAssistantReply(upstreamResult.payload || {}),
+      response: publicDataText(getAssistantReply(upstreamResult.payload || {})),
       ...(toolResult ? {
         agent: {
           tool: toolResult.herramienta,

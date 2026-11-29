@@ -1,4 +1,5 @@
 import Skeleton from '../ui/Skeleton';
+import { publicDataText } from '../../shared/publicDataText.js';
 import PlayerObservations from '../PlayerObservations';
 import CurrentPlayerAvatars from './CurrentPlayerAvatars';
 import PlayerAvatarHistory from './PlayerAvatarHistory';
@@ -51,7 +52,7 @@ function CrewList({ entries }) {
     {entries.map(crew => <li key={crew.socialClub ? `social-club-${crew.socialClub.id}` : `history-${crew.name}`} className="dz-crews__item">
       {crew.socialClub && <img className="dz-crews__emblem"
         src={`https://prod.cloud.rockstargames.com/crews/sc/6266/${crew.socialClub.id}/publish/emblem/emblem_256.png`}
-        alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
+        alt="" width="80" height="80" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
       <div className="dz-crews__info">
         <div className="dz-crews__identity">
           <a className="dz-crews__name" href={crew.url} target="_blank" rel="noopener noreferrer" translate="no">{crew.name}</a>
@@ -99,11 +100,11 @@ export default function PlayerDossierFile({
           {ready && (crews.length > 0 || ['loading', 'error', 'not-found', 'details-error'].includes(crewLookup.status)) && <div className="dz-subsection">
             <h4 className="dz-label">Crews y afiliaciones</h4>
             <CrewList entries={crews} />
-            {crewLookup.status === 'loading' && <Skeleton label="Consultando crew de Social Club…" rows={1} />}
+            {crewLookup.status === 'loading' && <Skeleton label="Consultando crew…" rows={1} />}
             {crewLookup.status === 'error' && <p className="dz-crews__error" role="alert">
-              No se pudo consultar la crew de Social Club: {crewLookup.error} <button type="button" onClick={onRetryCrew}>Reintentar</button>
+              No se pudo consultar la crew: {publicDataText(crewLookup.error)} <button type="button" onClick={onRetryCrew}>Reintentar</button>
             </p>}
-            {crewLookup.status === 'not-found' && <p className="dz-crews__error">No se encontró una cuenta de Social Club con este RID en la búsqueda.</p>}
+            {crewLookup.status === 'not-found' && <p className="dz-crews__error">No se encontró una cuenta con este RID en la búsqueda.</p>}
             {crewLookup.status === 'details-error' && <p className="dz-crews__error" role="alert">
               No se pudieron consultar los detalles de la crew. <button type="button" onClick={onRetryCrew}>Reintentar</button>
             </p>}

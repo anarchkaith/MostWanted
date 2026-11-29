@@ -15,7 +15,7 @@ function refreshState(snapshot, now) {
 
 function preservesAvailableIntel(previous, next) {
   if (previous.nombreActual && !next.nombreActual) return false;
-  if (previous.crewSocialClub && !next.crewSocialClub) return false;
+  if ((previous.crew || previous.crewSocialClub) && !next.crew) return false;
   const names = new Set(next.historialNombres.map(entry => JSON.stringify([entry.nombre, entry.desde])));
   if (!previous.historialNombres.every(entry => names.has(JSON.stringify([entry.nombre, entry.desde])))) return false;
   const careers = new Map(next.carreras.map(entry => [entry.plataforma, entry]));

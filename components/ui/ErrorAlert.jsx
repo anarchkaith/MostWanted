@@ -1,4 +1,5 @@
 import CyberButtonLabel from './CyberButtonLabel';
+import { publicDataText } from '../../shared/publicDataText.js';
 
 const ERROR_MESSAGES = {
   'reports_source_unavailable': {
@@ -66,7 +67,7 @@ export default function ErrorAlert({ error, onRetry, retryLabel = 'Reintentar' }
         <span className="error-alert__icon">{errorInfo.icon}</span>
         <h3 className="error-alert__title">{errorInfo.title}</h3>
       </div>
-      <p className="error-alert__message">{errorInfo.message}</p>
+      <p className="error-alert__message">{publicDataText(errorInfo.message)}</p>
       {onRetry && (
         <button 
           type="button" 

@@ -67,6 +67,6 @@ test('storage failure after remote success returns the real counters with an exp
     logger: { error() { errors += 1; } },
   });
   assert.equal(result.votos.up, 4);
-  assert.match(result.warning, /El voto se guardó en WordPress/);
+  assert.match(result.warning, /El voto se guardó, pero no se pudo actualizar su copia local/);
   assert.equal(errors, 1);
 });

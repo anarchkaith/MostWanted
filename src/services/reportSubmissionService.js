@@ -101,7 +101,7 @@ export async function fetchWordpressPlayerInsights({ username = '', rid = '', si
     headers: { Accept: 'application/json' },
   });
 
-  const payload = await readApiResponse(response, 'No se pudieron consultar los insights en WordPress.');
+  const payload = await readApiResponse(response, 'No se pudo consultar la información del jugador.');
   return payload?.player ?? null;
 }
 
@@ -144,5 +144,5 @@ export async function submitWordpressCommunityVerificationVote({
     }),
   });
 
-  return readApiResponse(response, 'No se pudo registrar la verificacion comunitaria en WordPress.');
+  return readApiResponse(response, 'No se pudo registrar la verificación comunitaria.');
 }

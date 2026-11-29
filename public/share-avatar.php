@@ -45,7 +45,26 @@ function mw_share_avatar_image($bytes, $maxDimension = 2048, $maxPixels = 4 * 10
         || $size[0] > $maxDimension || $size[1] > $maxDimension || $size[0] * $size[1] > $maxPixels) {
         throw new RuntimeException('Unsupported preview image or dimensions.', 502);
     }
+
     $image = @imagecreatefromstring($bytes);
     if ($image === false) throw new RuntimeException('Cannot decode avatar image.', 502);
     return $image;
+}
+
+function mw_share_normalize_avatar_alpha($image, $url) {
+    $parts = parse_url($url);
+    if (($parts['scheme'] ?? '') !== 'https' || ($parts['host'] ?? '') !== 'prod.cloud.rockstargames.com'
+        || !preg_match('~^/members/sc/\d+/\d+/publish/gta5/mpchars/[01]\.png$~D', $parts['path'] ?? '')) return;
+    if (!imageistruecolor($image)) imagepalettetotruecolor($image);
+    imagealphablending($image, false);
+    imagesavealpha($image, true);
+    for ($y = 0; $y < imagesy($image); $y++) {
+        for ($x = 0; $x < imagesx($image); $x++) {
+            $pixel = imagecolorat($image, $x, $y);
+            $alpha = ($pixel >> 24) & 0x7F;
+            // Match the 5/3 opacity multiplier used by PlayerAvatarImage.
+            $corrected = max(0, (int) round(127 - (127 - $alpha) * 5 / 3));
+            imagesetpixel($image, $x, $y, ($corrected << 24) | ($pixel & 0xFFFFFF));
+        }
+    }
 }
