@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readCase } from './cases.service.js';
 import { readExpedientes, updateExpedientes } from './expedientesStore.service.js';
-import { createCaseSummaryGenerator, publicClassification, refreshCaseSummary, summaryInput } from './caseSummary.service.js';
+import { createCaseSummaryGenerator, publicClassification, refreshCaseSummary, summaryInput, SUMMARY_VERSION } from './caseSummary.service.js';
 import { INTEL_POLICY_VERSION } from '../../intel/services/playerIntel.service.js';
 import { publicReport } from './caseReports.service.js';
 import { submitWordpressReport } from '../../reports/services/submitReport.service.js';
@@ -49,6 +49,10 @@ try {
   assert.equal(oldClassification.text, 'Datos de servicio de datos; historial de servicio de datos.');
   assert.equal(oldSummary.aiSummary.text, 'Datos de Social Club; historial de sc-cache.', 'Presentation does not rewrite the persisted analysis');
   assert.equal(calls, 1, 'Removing attribution does not regenerate the analysis');
+  const legacyPolicy = structuredClone(oldSummary);
+  delete legacyPolicy.aiSummary.summaryVersion;
+  assert.equal(publicClassification(legacyPolicy).text, null, 'Hide summaries generated before the report-relevance policy');
+  assert.match(publicClassification(legacyPolicy).error, /criterios anteriores/);
   await readCase(query);
   assert.equal(calls, 1, 'reloads reuse the persisted summary');
   reports[0].communityVerification = { up: 12, down: 4 };
@@ -142,6 +146,10 @@ try {
   assert.equal(migrated.payload.case.classification.stale, false);
   await readCase({ ...query, source: async () => legacyReports });
   assert.equal(calls, 8, 'regenerated summaries remain cached');
+  updateExpedientes(rootDir, items => { delete items[0].aiSummary.summaryVersion; });
+  const refreshedPolicy = await readCase({ ...query, source: async () => legacyReports });
+  assert.equal(calls, 9, 'An unversioned summary is regenerated even when its fingerprint matches');
+  assert.equal(refreshedPolicy.payload.case.classification.stale, false);
   assert.deepEqual(publicReport(publicReport(reports[0])), publicReport(reports[0]), 'public serialization is idempotent');
   await assert.rejects(createCaseSummaryGenerator({ config: {} })({ reports }), /not_configured/);
 
@@ -150,7 +158,7 @@ try {
     assert.equal(payload.stream, false);
     assert.equal(payload.prompt.includes('PRIVATE'), false);
     assert.ok(payload.prompt.includes('Denuncia no verificada'));
-    assert.match(payload.prompt, /en Markdown/);
+    assert.match(payload.prompt, /Markdown/);
     assert.match(payload.prompt, /ni reproduzcas nombres técnicos/);
     assert.match(payload.prompt, /solo si constan explícitamente/);
     const promptReports = JSON.parse(payload.prompt.split('\n').at(-1));
@@ -161,6 +169,24 @@ try {
     useLocalOllama: true, localEndpoint: 'http://ai.test/generate', model: 'fixture',
   } });
   assert.equal(await generate({ reports }), 'Resumen generado por el proveedor simulado.');
+  globalThis.fetch = async (_url, options) => {
+    const prompt = JSON.parse(options.body).prompt;
+    assert.match(prompt, /solo se menciona si está directamente relacionada/i);
+    assert.match(prompt, /no afirmes haber visto imágenes/i);
+    assert.match(prompt, /no declares válido o falso un reporte sin pruebas suficientes/i);
+    assert.match(prompt, /No agregues aclaraciones genéricas sobre la imposibilidad de confirmar o descartar la denuncia ni sobre no haber examinado la evidencia/i);
+    assert.match(prompt, /sin afirmar su contenido/i);
+    assert.doesNotMatch(prompt, /Dedica un párrafo a las señales estadísticas|120 a 240 palabras/);
+    const inputs = prompt.split('INTELIGENCIA DEL JUGADOR (JSON):\n')[1];
+    assert.deepEqual(JSON.parse(inputs), { señales: [] });
+    assert.doesNotMatch(prompt, /636 horas|saldo secreto|nombre histórico/);
+    return new Response(JSON.stringify({ response: 'Un reporte denuncia ataques repetidos y contiene una evidencia adjunta.' }));
+  };
+  await generate({ reports: [{ id: 7444, nickname: 'Player', categories: ['GRIFFER'],
+    reason: 'Ataques repetidos en una sesión pública', evidence: ['imagen'] }],
+  intel: { historialNombres: [{ nombre: 'nombre histórico' }], crew: { nombre: 'Crew' },
+    carreras: [{ plataforma: 'PC', horasOnline: '636 horas', saldo: 'saldo secreto' }], señales: [], limitaciones: [] } });
+  assert.equal(readExpedientes(rootDir)[0].aiSummary.summaryVersion, SUMMARY_VERSION);
   globalThis.fetch = async () => new Response(JSON.stringify({ response: ' ' }));
   await assert.rejects(generate({ reports }), /invalid_response/);
 

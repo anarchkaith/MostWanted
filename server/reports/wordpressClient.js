@@ -208,11 +208,11 @@ export async function getWordpressSummarySource({ config, nickname, rid, logger 
   });
 }
 
-export async function postWordpressPlayerSummary({ config, nickname, rid, text, sourceRevision, logger = console }) {
+export async function postWordpressPlayerSummary({ config, nickname, rid, text, sourceRevision, summaryVersion, logger = console }) {
   return requestWordpressApi({
     config, logger, method: 'POST', path: '/wp-json/mostwanted/v1/players/ai-summary',
     operation: 'Player summary publication', useAuth: true,
-    body: { nickname, rid, text, sourceRevision },
+    body: { nickname, rid, text, sourceRevision, summaryVersion },
   });
 }
 

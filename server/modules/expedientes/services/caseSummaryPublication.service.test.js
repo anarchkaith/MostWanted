@@ -5,6 +5,7 @@ import path from 'node:path';
 import { readCase } from './cases.service.js';
 import { readExpedientes, updateExpedientes } from './expedientesStore.service.js';
 import { createCaseSummaryPublisher } from './caseSummaryPublication.service.js';
+import { SUMMARY_VERSION } from './caseSummary.service.js';
 
 const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mostwanted-summary-publication-'));
 const originalFetch = globalThis.fetch;
@@ -15,6 +16,7 @@ let generations = 0;
 let reads = 0;
 let writes = 0;
 let rejectPublication = false;
+let omitVersion = false;
 globalThis.fetch = async (url, options) => {
   assert.ok(options.headers.Authorization, 'Only the backend uses the ingestion secret');
   if (options.method === 'GET') {
@@ -25,8 +27,9 @@ globalThis.fetch = async (url, options) => {
   writes++;
   const body = JSON.parse(options.body);
   assert.equal(body.sourceRevision, 'source-revision');
+  assert.equal(body.summaryVersion, SUMMARY_VERSION);
   assert.equal(body.text, `Resumen ${generations}`);
-  return new Response(JSON.stringify({ ok: !rejectPublication }), { status: rejectPublication ? 409 : 200 });
+  return new Response(JSON.stringify({ ok: !rejectPublication, ...(omitVersion ? {} : { summaryVersion: SUMMARY_VERSION }) }), { status: rejectPublication ? 409 : 200 });
 };
 try {
   const publishCaseSummary = createCaseSummaryPublisher({
@@ -81,6 +84,20 @@ try {
   const beforeLegacy = { reads, writes };
   await publishCaseSummary(legacy);
   assert.deepEqual({ reads, writes }, beforeLegacy, 'A summary using retired criteria must not be republished');
+  legacy.aiSummary.policyVersion = persisted.policyVersion;
+  delete legacy.aiSummary.summaryVersion;
+  await publishCaseSummary(legacy);
+  assert.deepEqual({ reads, writes }, beforeLegacy, 'A summary using the old relevance policy must not be republished');
+  sourceReports = reports;
+  updateExpedientes(rootDir, items => { items[0].aiSummary.publishRetryAfter = null; });
+  omitVersion = true;
+  const oldWordpress = await readCase(query);
+  assert.match(oldWordpress.payload.case.classification.error, /metadata/, 'An older WordPress that ignores the policy version is not treated as published');
+  updateExpedientes(rootDir, items => { items[0].aiSummary.publishRetryAfter = null; });
+  omitVersion = false;
+  const recovered = await readCase(query);
+  assert.equal(recovered.payload.case.classification.error, null);
+  assert.equal(readExpedientes(rootDir)[0].aiSummary.publishedFingerprint, readExpedientes(rootDir)[0].aiSummary.fingerprint);
   console.log('OK persisted AI summary publication, content invalidation, retries, source checks and no generation on votes/visits');
 } finally {
   globalThis.fetch = originalFetch;

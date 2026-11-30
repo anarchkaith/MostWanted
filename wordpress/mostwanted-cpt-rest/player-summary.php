@@ -39,7 +39,8 @@ function mw_player_public_summary($player_id) {
     return [
         'text' => $summary['text'], 'updatedAt' => $summary['updatedAt'],
         'reportCount' => $summary['reportCount'],
-        'stale' => $summary['sourceRevision'] !== $source['revision'],
+        'summaryVersion' => $summary['summaryVersion'] ?? null,
+        'stale' => $summary['sourceRevision'] !== $source['revision'] || ($summary['summaryVersion'] ?? null) !== 6,
     ];
 }
 
@@ -59,6 +60,7 @@ function mw_rest_player_summary($request) {
     }
     $text = $request->get_param('text');
     $revision = $request->get_param('sourceRevision');
+    $summary_version = $request->get_param('summaryVersion');
     if (!is_string($text) || trim($text) === '' || strlen($text) > 40000 || !is_string($revision)) {
         return new WP_REST_Response(['ok' => false, 'error' => 'invalid_ai_summary'], 400);
     }
@@ -68,11 +70,12 @@ function mw_rest_player_summary($request) {
     $summary = [
         'text' => wp_strip_all_tags(trim($text)), 'sourceRevision' => $revision,
         'updatedAt' => gmdate('c'), 'reportCount' => count($source['reports']),
+        'summaryVersion' => is_int($summary_version) ? $summary_version : null,
     ];
     if (trim($summary['text']) === '') return new WP_REST_Response(['ok' => false, 'error' => 'invalid_ai_summary'], 400);
     $stored = update_post_meta($player_id, '_mw_ai_summary', wp_slash($summary));
     if ($stored === false && get_post_meta($player_id, '_mw_ai_summary', true) !== $summary) {
         return new WP_REST_Response(['ok' => false, 'error' => 'ai_summary_storage_failed'], 500);
     }
-    return new WP_REST_Response(['ok' => true], 200);
+    return new WP_REST_Response(['ok' => true, 'summaryVersion' => $summary['summaryVersion']], 200);
 }

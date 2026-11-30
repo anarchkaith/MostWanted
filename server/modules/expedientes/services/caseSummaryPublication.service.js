@@ -1,13 +1,13 @@
 import { getWordpressSummarySource, postWordpressPlayerSummary } from '../../../reports/wordpressClient.js';
 import { publicReport } from './caseReports.service.js';
-import { summaryInput } from './caseSummary.service.js';
+import { SUMMARY_VERSION, summaryInput } from './caseSummary.service.js';
 import { INTEL_POLICY_VERSION } from '../../intel/services/playerIntel.service.js';
 import { updateExpedientes } from './expedientesStore.service.js';
 
 export function createCaseSummaryPublisher({ rootDir, config, logger = console }) {
   return async (item) => {
     const summary = item?.aiSummary;
-    if (!summary?.text || summary.policyVersion !== INTEL_POLICY_VERSION || summary.publishedFingerprint === summary.fingerprint
+    if (!summary?.text || summary.policyVersion !== INTEL_POLICY_VERSION || summary.summaryVersion !== SUMMARY_VERSION || summary.publishedFingerprint === summary.fingerprint
       || Date.parse(summary.publishRetryAfter) > Date.now()) return item;
     let publicationError = null;
     try {
@@ -20,9 +20,9 @@ export function createCaseSummaryPublisher({ rootDir, config, logger = console }
         throw new Error('wordpress_summary_source_changed');
       }
       const delivery = await postWordpressPlayerSummary({
-        config, ...identity, text: summary.text, sourceRevision: result.payload.revision, logger,
+        config, ...identity, text: summary.text, sourceRevision: result.payload.revision, summaryVersion: SUMMARY_VERSION, logger,
       });
-      if (delivery.payload.ok !== true) throw new Error('wordpress_summary_publication_failed');
+      if (delivery.payload.ok !== true || delivery.payload.summaryVersion !== SUMMARY_VERSION) throw new Error('wordpress_summary_publication_failed');
     } catch (error) {
       logger.error('[cases] No se pudo publicar el resumen HEX en la metadata del jugador:', error);
       publicationError = 'El resumen HEX esta guardado, pero no se pudo publicar en la metadata del jugador.';

@@ -101,7 +101,7 @@ $player = ['nickname' => 'Jugador con espacios', 'totalReports' => 3, 'avatar1' 
             'categories' => ['MODDER'], 'evidence' => [['url' => 'https://example.com/a.png']],
             'communityVerification' => ['up' => 2, 'down' => 1]],
     ]];
-check(mw_share_ai_text(['stale' => false, 'text' => 'Datos de Social Club e historial de sc-cache.']) === 'Datos de servicio de datos e historial de servicio de datos.', 'Shared summaries omit data provider attribution without dropping the analysis');
+check(mw_share_ai_text(['stale' => false, 'summaryVersion' => 6, 'text' => 'Datos de Social Club e historial de sc-cache.']) === 'Datos de servicio de datos e historial de servicio de datos.', 'Shared summaries omit data provider attribution without dropping the analysis');
 foreach (['/jugador/Jugador%20con%20espacios', '/usuario/Jugador%20con%20espacios/'] as $path) {
     $response = mw_share_response($path, $template, static function ($endpoint) use ($player) {
         check($endpoint === '/players/lookup?nickname=Jugador%20con%20espacios&with_reports=1&reports_limit=5', 'Request recent reports for the exact player identity');
@@ -251,8 +251,10 @@ check(array_column($research['metrics'], 'value') === ['397', '450 h 05 m', '0,9
 check($research['metrics'][2]['note'] === '342 bajas / 380 muertes', 'Keep player-vs-player deaths separate from unrelated kills');
 check(array_column($research['competitive'], 'value') === ['8,4%', '43,8%']
     && $research['competitive'][0]['total'] === 287.0, 'Rates retain their denominators and exclude inconsistent or unplayed activities');
-check(!str_contains(json_encode($research), '63.5') && $enrichedMetadata['card']['observedName'] === '28/05/2025', 'Do not publish money or reinterpret another name timestamp');
+check(!str_contains(json_encode($research), '63.5'), 'Do not publish money');
 $enrichedLayout = mw_share_card_layout($enrichedMetadata['card']);
+check(!str_contains(implode("\n", array_column($enrichedLayout['blocks'], 'text')), 'Nombre observado')
+    && !str_contains(implode("\n", array_column($enrichedLayout['blocks'], 'text')), '28/05/2025'), 'Do not show the name observation label or date in the shared image');
 check(count($enrichedLayout['panels']) === 5 && $enrichedLayout['height'] <= 900, 'Show available metrics and results without an unbounded canvas');
 $panelImage = imagecreatefromstring(mw_share_card_png($enrichedMetadata['card']));
 foreach ($enrichedLayout['panels'] as $panel) {
@@ -409,7 +411,7 @@ check($changed['image'] !== $playerMetadata['image'], 'Change the image URL when
 check(mw_share_card_png($changed['card']) !== $png, 'Image pixels reflect the changed report');
 $withAi = $player;
 $withAi['aiSummary'] = ['text' => '**Resumen guardado**: patrones registrados en varios reportes; no implica culpabilidad.',
-    'reportCount' => 3, 'stale' => false, 'updatedAt' => '2026-10-27T18:00:00Z'];
+    'reportCount' => 3, 'stale' => false, 'summaryVersion' => 6, 'updatedAt' => '2026-10-27T18:00:00Z'];
 $aiCalls = 0;
 $aiMetadata = mw_share_metadata('/jugador/Test', static function ($endpoint) use ($withAi, &$aiCalls) {
     $aiCalls++;
@@ -419,6 +421,10 @@ $aiMetadata = mw_share_metadata('/jugador/Test', static function ($endpoint) use
 check($aiCalls === 1 && str_starts_with($aiMetadata['description'], 'Resumen guardado: patrones'), 'Lead metadata with saved AI text, not counters or labels');
 check(!str_contains($aiMetadata['description'], '**'), 'Convert saved Markdown to plain metadata text');
 check($aiMetadata['description'] === mw_share_ai_text($withAi['aiSummary']), 'Profile description is exactly the complete saved AI summary without counters, labels or crews');
+$oldAi = $withAi;
+unset($oldAi['aiSummary']['summaryVersion']);
+$oldAiMetadata = mw_share_metadata('/jugador/Test', static fn() => ['ok' => true, 'found' => true, 'player' => $oldAi]);
+check(!str_contains($oldAiMetadata['description'], 'Resumen guardado') && $oldAiMetadata['card']['hex'] === '', 'Do not publish old-policy summaries even if an older WordPress marks them current');
 foreach ([$aiMetadata, $playerMetadata, $normalized] as $entry) {
     $componentJson = mw_share_discord_json($entry);
     check(strlen($componentJson) <= 3000, 'Discord component payload respects the actual serialized byte limit');
@@ -518,7 +524,7 @@ check($emptyCard['reason'] === '' && $emptyCard['reasonLabel'] === '' && $emptyC
     && $emptyCard['stats'] === '' && $emptyCard['avatars'] === [], 'Omit absent RID, crews, categories, labels, dates, votes, evidence and avatar');
 $longAi = $withAi;
 $longText = str_repeat('Resumen completo con datos reales. ', 60);
-$longAi['aiSummary'] = ['text' => $longText, 'stale' => false, 'reportCount' => 3];
+$longAi['aiSummary'] = ['text' => $longText, 'stale' => false, 'summaryVersion' => 6, 'reportCount' => 3];
 $longMetadata = mw_share_metadata('/jugador/Test', static fn() => ['ok' => true, 'found' => true, 'player' => $longAi]);
 check(str_starts_with($longMetadata['description'], trim($longText)) && !str_contains($longMetadata['description'], '...'), 'Publish the full saved AI summary');
 $avatarCard = $playerMetadata['card'];

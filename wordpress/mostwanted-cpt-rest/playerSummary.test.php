@@ -33,11 +33,15 @@ check(mw_player_public_summary(10) === null, 'Absent summary is explicitly null'
 $source = mw_rest_player_summary(new Request(['rid' => '123']));
 check($source->status === 200 && count($source->data['reports']) === 1, 'Source excludes conflicting RIDs');
 $revision = $source->data['revision'];
-$body = ['rid' => '123', 'text' => '**Resumen HEX** basado en denuncias.', 'sourceRevision' => $revision];
+$body = ['rid' => '123', 'text' => '**Resumen HEX** basado en denuncias.', 'sourceRevision' => $revision, 'summaryVersion' => 6];
 $stored = mw_rest_player_summary(new Request($body, 'POST'));
-check($stored->status === 200, 'Persist generated summary');
+check($stored->status === 200 && $stored->data['summaryVersion'] === 6, 'Persist and acknowledge the summary policy version');
 $summary = mw_player_public_summary(10);
 check($summary['text'] === $body['text'] && $summary['reportCount'] === 1 && !$summary['stale'], 'Expose persisted text, date, count and freshness');
+check($summary['summaryVersion'] === 6, 'Expose the current summary policy version');
+$GLOBALS['meta'][10]['_mw_ai_summary']['summaryVersion'] = null;
+check(mw_player_public_summary(10)['stale'], 'Older summaries are stale even if reports did not change');
+$GLOBALS['meta'][10]['_mw_ai_summary']['summaryVersion'] = 6;
 check(!isset($summary['sourceRevision']), 'Do not expose internal synchronization state');
 $GLOBALS['reports'][1]['communityVerification'] = ['up' => 42];
 $GLOBALS['reports'][1]['crews'] = [['name' => 'Crew']];

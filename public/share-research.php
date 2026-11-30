@@ -101,15 +101,3 @@ function mw_share_player_research($rid, callable $fetch) {
     usort($competitive, static fn($a, $b) => $b['total'] <=> $a['total']);
     return ['platform' => $platform === 'pc' ? 'PC Legacy' : 'PC Enhanced', 'metrics' => $metrics, 'competitive' => array_slice($competitive, 0, 2)];
 }
-
-function mw_share_observed_name($player) {
-    $latest = 0;
-    $history = $player['nameHistory'] ?? $player['names'] ?? [];
-    if (!is_array($history)) return '';
-    foreach ($history as $entry) {
-        if (!is_array($entry) || !is_numeric($entry['time'] ?? null) || !is_string($entry['name'] ?? null)) continue;
-        $time = (float) $entry['time'];
-        if ($time > 0 && $time <= time() && strcasecmp($entry['name'] ?? '', $player['nickname'] ?? '') === 0) $latest = max($latest, (int) $time);
-    }
-    return $latest > 0 ? gmdate('d/m/Y', $latest) : '';
-}

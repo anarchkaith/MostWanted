@@ -89,7 +89,7 @@ function mw_share_risk($reports) {
 }
 
 function mw_share_ai_text($summary) {
-    if (!is_array($summary) || ($summary['stale'] ?? true) !== false || !is_string($summary['text'] ?? null)) return '';
+    if (!is_array($summary) || ($summary['stale'] ?? true) !== false || ($summary['summaryVersion'] ?? null) !== 6 || !is_string($summary['text'] ?? null)) return '';
     $text = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/u', '$1', $summary['text']);
     $text = preg_replace('/[*_`#~]+/u', '', $text);
     $text = preg_replace('/\b(?:Social\s*Club(?:\s*Plus)?|sc-cache(?:\.com)?|WordPress|BattlEye)\b/iu', 'servicio de datos', $text);
@@ -364,7 +364,6 @@ function mw_share_metadata($path, callable $fetch) {
             'crew' => $currentCrew,
             'research' => $research,
             'hex' => $reports ? $aiText : '',
-            'observedName' => mw_share_observed_name($player),
             'evidenceImages' => mw_share_evidence_images($latest ?? []),
             'notice' => $socialClubOnly ? 'Sin reportes publicados.' : '',
             'responsive' => true,

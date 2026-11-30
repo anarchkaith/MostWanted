@@ -58,7 +58,7 @@ function mw_share_card_profile_sections($card, $y, $limit) {
         $appendRow('ACTIVIDAD REGISTRADA / ' . strtoupper($research['platform']), $research['metrics']);
         $appendRow('RESULTADOS COMPETITIVOS / % DE VICTORIAS', $research['competitive']);
     }
-    $history = trim(($card['reason'] ?? '') . (!empty($card['observedName']) ? "\nNombre observado: " . $card['observedName'] : ''));
+    $history = trim($card['reason'] ?? '');
     $height = count(mw_share_card_lines($history, 1090, 1)) * 19 + 12;
     if ($history !== '' && $y + $height <= $limit) {
         $blocks[] = ['text' => $history, 'y' => $y, 'width' => 1090, 'scale' => 1, 'color' => 'muted'];
