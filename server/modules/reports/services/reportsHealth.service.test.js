@@ -70,7 +70,7 @@ test('reports health route needs only WordPress dependencies', async () => {
   const app = express();
   registerReportsRoutes(app, {
     wordpressReportsConfig: { ...config, enabled: false },
-    rateLimits: { webhook: (_req, _res, next) => next(), general: (_req, _res, next) => next() },
+    rateLimits: { webhook: (_req, _res, next) => next(), general: (_req, _res, next) => next(), vote: (_req, _res, next) => next() },
     maybeRequireSessionAuth: (_req, _res, next) => next(),
     requireNonEmptyBody: (_req, _res, next) => next(),
   });

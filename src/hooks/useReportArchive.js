@@ -14,7 +14,7 @@ export default function useReportArchive({ userId, reportId }) {
     setReportsError(clearLegacyReportArchive(localStorage));
   }, [userId]);
   useEffect(() => {
-    if (!userId || !reportId) return undefined;
+    if (!reportId) return undefined;
     const controller = new AbortController();
     setLoadingId(reportId);
     setReportsError('');
@@ -40,5 +40,5 @@ export default function useReportArchive({ userId, reportId }) {
     if (result.warning) setReportsError(result.warning);
     return result;
   };
-  return { reportes, setReportes, reportsError, isLoading: Boolean(userId && reportId && loadingId === reportId), voteOnReport, getUserVotes };
+  return { reportes, setReportes, reportsError, isLoading: Boolean(reportId && loadingId === reportId), voteOnReport, getUserVotes };
 }

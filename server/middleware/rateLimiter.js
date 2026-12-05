@@ -5,17 +5,17 @@
 
 /** @typedef {{ timestamps: number[], blocked: boolean, blockedUntil: number }} IpRecord */
 
-/** @type {Map<string, IpRecord>} */
-const store = new Map();
+/** @type {Set<Map<string, IpRecord>>} */
+const stores = new Set();
 
 // Limpiar IPs inactivas cada 5 minutos para evitar memory leaks
 setInterval(() => {
   const now = Date.now();
-  for (const [ip, record] of store.entries()) {
-    const isExpiredBlock = record.blocked && now > record.blockedUntil;
-    const isInactive = record.timestamps.length === 0;
-    if (isExpiredBlock || isInactive) {
-      store.delete(ip);
+  for (const store of stores) {
+    for (const [ip, record] of store.entries()) {
+      const isExpiredBlock = record.blocked && now > record.blockedUntil;
+      const isInactive = !record.blocked && record.timestamps.every(timestamp => now - timestamp > 15 * 60 * 1000);
+      if (isExpiredBlock || isInactive) store.delete(ip);
     }
   }
 }, 5 * 60 * 1000);
@@ -26,12 +26,7 @@ setInterval(() => {
  * @returns {string}
  */
 function resolveClientIp(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string') {
-    const first = forwarded.split(',')[0].trim();
-    if (first) return first;
-  }
-  return req.socket?.remoteAddress || req.ip || 'unknown';
+  return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
 /**
@@ -46,6 +41,8 @@ function resolveClientIp(req) {
  * @returns {import('express').RequestHandler}
  */
 export function createRateLimiter({ windowMs, max, blockMs, message, skipWhenDebug = false }) {
+  const store = new Map();
+  stores.add(store);
   const blockDuration = blockMs ?? windowMs;
   const defaultMessage = message ?? 'Demasiadas solicitudes. Por favor espera un momento antes de continuar.';
 
@@ -121,6 +118,11 @@ export function createRateLimiter({ windowMs, max, blockMs, message, skipWhenDeb
  * Límites predefinidos por tipo de endpoint.
  */
 export const RATE_LIMITS = {
+  vote: createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    message: 'Demasiados votos seguidos. Esperá unos minutos antes de volver a votar.',
+  }),
   /** Endpoints de IA: costosos en cómputo, más restrictivos */
   ai: createRateLimiter({
     windowMs: 60 * 1000,  // 1 minuto

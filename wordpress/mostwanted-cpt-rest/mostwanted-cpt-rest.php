@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MostWanted CPT + REST
  * Description: CPT de jugadores/reportes y API REST para ingesta y consulta desde MostWanted.
- * Version: 0.7.6
+ * Version: 0.7.7
  * Author: KaithHacks
  */
 
@@ -967,22 +967,6 @@ function mw_rest_report_community_verification($request) {
     $report_post_id = $requested_id;
     $post = get_post($report_post_id);
     if (!$post || $post->post_type !== 'mw_report' || $post->post_status !== 'publish') {
-        $posts = get_posts([
-            'post_type' => 'mw_report',
-            'post_status' => 'publish',
-            'numberposts' => 1,
-            'offset' => $requested_id - 1,
-            'orderby' => 'date',
-            'order' => 'DESC',
-            'fields' => 'ids',
-        ]);
-        if (!empty($posts)) {
-            $report_post_id = intval($posts[0]);
-            $post = get_post($report_post_id);
-        }
-    }
-
-    if (!$post || $post->post_type !== 'mw_report' || $post->post_status !== 'publish') {
         return new WP_REST_Response(['ok' => false, 'error' => 'Reporte no encontrado.'], 404);
     }
 
@@ -1001,14 +985,17 @@ function mw_rest_report_community_verification($request) {
         return new WP_REST_Response(['ok' => false, 'error' => 'Debes indicar el motivo cuando marcas un reporte como falso.'], 400);
     }
 
-    $ip = mw_get_request_ip($request);
-    $voter_id = $ip !== '' ? md5($ip) : md5(mw_str($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    $voter_id = mw_str($payload['voterId'] ?? '');
+    if (!preg_match('/^[a-f0-9]{64}$/', $voter_id)) {
+        return new WP_REST_Response(['ok' => false, 'error' => 'Identidad de voto invalida.'], 400);
+    }
 
     $author = mw_str($payload['voterName'] ?? 'Comunidad');
     if ($author === '') {
         $author = 'Comunidad';
     }
 
+    $previous_raw = get_post_meta($report_post_id, '_mw_community_verification', true);
     $community = mw_get_community_verification($report_post_id);
     $votes_by_voter = is_array($community['votesByVoter'] ?? null) ? $community['votesByVoter'] : [];
 
@@ -1032,7 +1019,6 @@ function mw_rest_report_community_verification($request) {
         'voteType' => $vote_type,
         'reason' => $reason,
         'author' => $author,
-        'ip' => $ip,
         'updatedAt' => current_time('mysql'),
     ];
     $community['votesByVoter'] = $votes_by_voter;
@@ -1056,7 +1042,6 @@ function mw_rest_report_community_verification($request) {
             'voteType' => 'down',
             'reason' => $reason,
             'author' => $author,
-            'ip' => $ip,
             'voterId' => $voter_id,
             'createdAt' => current_time('mysql'),
         ];
@@ -1068,10 +1053,18 @@ function mw_rest_report_community_verification($request) {
 
     $community['feedback'] = array_values($feedback_next);
 
-    update_post_meta($report_post_id, '_mw_community_verification', $community);
+    if ($previous_raw === '' || $previous_raw === null) {
+        $saved = add_post_meta($report_post_id, '_mw_community_verification', wp_slash($community), true);
+    } else {
+        $saved = update_post_meta($report_post_id, '_mw_community_verification', wp_slash($community), $previous_raw);
+    }
+    if ($saved === false && get_post_meta($report_post_id, '_mw_community_verification', true) !== $community) {
+        return new WP_REST_Response(['ok' => false, 'error' => 'Los votos cambiaron. Intentá nuevamente.'], 409);
+    }
 
     return new WP_REST_Response([
         'ok' => true,
+        'voteIdentityVersion' => 1,
         'reportId' => $report_post_id,
         'communityVerification' => mw_community_verification_public($community, $voter_id),
     ], 200);

@@ -82,7 +82,7 @@ test('both web routes enforce a session and private no-store headers even when a
   registerReportsRoutes({
     get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
     post(path, ...handlers) { routes.set(`POST ${path}`, handlers); },
-  }, { rateLimits: { general() {}, webhook() {} } });
+  }, { rateLimits: { general() {}, webhook() {}, vote() {} } });
   for (const method of ['GET', 'POST']) {
     const handlers = routes.get(`${method} /api/reports/:id/edit`);
     const res = { set(key, value) { assert.equal(key, 'Cache-Control'); assert.equal(value, 'private, no-store'); },

@@ -3,7 +3,7 @@ import { registerReportsRoutes } from './reports.routes.js';
 
 const routes = new Map();
 registerReportsRoutes({ get(path, ...handlers) { routes.set(path, handlers.at(-1)); }, post() {} }, {
-  rateLimits: { general() {}, webhook() {} },
+  rateLimits: { general() {}, webhook() {}, vote() {} },
   wordpressReportsConfig: { baseUrl: 'https://wordpress.test', apiSecret: 'secret', timeoutMs: 1000 },
   sessionStore: { all(callback) { callback(null, {}); } },
 });

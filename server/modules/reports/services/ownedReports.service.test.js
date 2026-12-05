@@ -80,7 +80,7 @@ test('HTTP endpoint cannot select another owner, always requires session and is 
     next();
   });
   const next = (_req, _res, done) => done();
-  registerReportsRoutes(app, { wordpressReportsConfig: config, rateLimits: { general: next, webhook: next }, maybeRequireSessionAuth: next, requireNonEmptyBody: next });
+  registerReportsRoutes(app, { wordpressReportsConfig: config, rateLimits: { general: next, webhook: next, vote: next }, maybeRequireSessionAuth: next, requireNonEmptyBody: next });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   try {

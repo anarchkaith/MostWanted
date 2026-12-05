@@ -35,6 +35,28 @@ function mergeAvatarUrls(...lists) {
   return [...urls].slice(0, MAX_PLAYER_AVATARS);
 }
 
+function publicPlayerInsights(player) {
+  if (!player) return null;
+  const select = (items, keys) => Array.isArray(items) ? items.map(item => {
+    if (typeof item === 'string') return item;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    return Object.fromEntries(keys.filter(key => ['string', 'number', 'boolean'].includes(typeof item[key])).map(key => [key, item[key]]));
+  }).filter(Boolean) : [];
+  return {
+    username: typeof player.username === 'string' ? player.username : '',
+    rid: typeof player.rid === 'string' || typeof player.rid === 'number' ? String(player.rid) : '',
+    ...(Number.isSafeInteger(player.reportCount) && player.reportCount >= 0 ? { reportCount: player.reportCount } : {}),
+    activeCrew: typeof player.activeCrew === 'string' ? player.activeCrew : '',
+    crews: select(player.crews, ['name', 'raw', 'url']),
+    crewHistory: select(player.crewHistory, ['name', 'raw', 'url', 'lastSeen', 'time', 'isActive', 'id', 'tag']),
+    manualAliases: select(player.manualAliases, ['name', 'alias', 'time']),
+    names: select(player.names, ['name', 'time']),
+    avatars: select(player.avatars, ['url', 'avatarUrl']),
+    avatarHistory: select(player.avatarHistory, ['url', 'avatarUrl', 'lastSeen', 'time']),
+    lastReportAt: typeof player.lastReportAt === 'string' ? player.lastReportAt : null,
+  };
+}
+
 /**
  * Completa el perfil con nombres historicos y avatares a partir del RID (sc-cache y Rockstar).
  */
@@ -64,7 +86,7 @@ export async function readPublicPlayerProfile({ username = '', rid = '' } = {}) 
   return { ok: true, player };
 }
 
-export async function accessReportData({ config, reportId, username = '', rid = '', vote, user, logger = console }) {
+export async function accessReportData({ config, reportId, username = '', rid = '', vote, voterId, logger = console }) {
   if (!hasWordpressReportsConfig(config)) {
     return { status: 503, payload: { ok: false, error: 'La consulta requiere configurar la integracion con WordPress.' } };
   }
@@ -78,6 +100,7 @@ export async function accessReportData({ config, reportId, username = '', rid = 
   }
   if (vote && (!['up', 'down'].includes(vote.voteType) || typeof vote.reason !== 'string'
     || typeof vote.voterName !== 'string' || vote.reason.length > 10000 || vote.voterName.length > 128
+    || !/^[a-f0-9]{64}$/.test(voterId || '')
     || (vote.voteType === 'down' && (vote.reason.trim().length < 8 || vote.voterName.trim().length < 2)))) {
     return { status: 400, payload: { ok: false, error: 'Voto o motivo invalido.' } };
   }
@@ -85,7 +108,7 @@ export async function accessReportData({ config, reportId, username = '', rid = 
     const result = vote
       ? await postWordpressReportVote({ config, reportId: id, logger, vote: {
         voteType: vote.voteType, reason: vote.reason.trim(), voterName: vote.voterName.trim(),
-        voterId: String(user.id),
+        voterId,
       } })
       : reportId !== undefined
         ? await readWordpressReport({ config, reportId: id, logger })
@@ -94,7 +117,7 @@ export async function accessReportData({ config, reportId, username = '', rid = 
     if (data?.ok !== true) throw new Error('invalid_wordpress_response');
     if (vote) {
       const verification = data.communityVerification;
-      if (!Number.isSafeInteger(verification?.up) || !Number.isSafeInteger(verification?.down)) throw new Error('invalid_vote_response');
+      if (data.voteIdentityVersion !== 1 || !Number.isSafeInteger(verification?.up) || !Number.isSafeInteger(verification?.down)) throw new Error('invalid_vote_response');
       return { status: 200, payload: { ok: true, communityVerification: {
         up: verification.up, down: verification.down,
         confirmations: (verification.confirmations || []).map(entry => ({ reason: String(entry.reason || '') })),
@@ -105,11 +128,11 @@ export async function accessReportData({ config, reportId, username = '', rid = 
       return { status: 200, payload: { ok: true, report: publicReport(data.report) } };
     }
     if (data.player !== null && (!data.player || typeof data.player !== 'object' || Array.isArray(data.player))) throw new Error('invalid_player_response');
-    const player = await enrichPlayerWithRid(data.player, { rid, username: username.trim() });
+    const player = await enrichPlayerWithRid(publicPlayerInsights(data.player), { rid, username: username.trim() });
     return { status: 200, payload: { ok: true, player } };
   } catch (error) {
     logger.error('[reports] No se pudo consultar o actualizar el reporte.', { status: error.status || 0, message: error.message });
-    return { status: error.status === 404 && error.code !== 'rest_no_route' ? 404 : 502,
-      payload: { ok: false, error: 'No se pudo consultar o actualizar el reporte. Comprueba la conexion y el plugin WordPress.' } };
+    return { status: error.status === 409 ? 409 : error.status === 404 && error.code !== 'rest_no_route' ? 404 : 502,
+      payload: { ok: false, error: error.status === 409 ? 'Los votos cambiaron al mismo tiempo. Intentá nuevamente.' : 'No se pudo consultar o actualizar el reporte. Comprueba la conexion y el plugin WordPress.' } };
   }
 }

@@ -8,6 +8,28 @@ function get_the_title($id) { return 'Player'; }
 function get_post_meta($id, $key, $single) {
     return $GLOBALS['test_meta'][$key] ?? '';
 }
+function get_post($id) { return $id === 1 ? (object) ['post_type' => 'mw_report', 'post_status' => 'publish'] : null; }
+function wp_slash($value) { return $value; }
+function current_time($type) { return '2026-12-05 12:00:00'; }
+function update_post_meta($id, $key, $value, $previous = '') {
+    if (($GLOBALS['concurrent_vote'] ?? false)) { $GLOBALS['concurrent_vote'] = false; return false; }
+    if ($previous !== '' && ($GLOBALS['test_meta'][$key] ?? '') !== $previous) return false;
+    $GLOBALS['test_meta'][$key] = $value;
+    return true;
+}
+function add_post_meta($id, $key, $value, $unique) {
+    if (isset($GLOBALS['test_meta'][$key])) return false;
+    $GLOBALS['test_meta'][$key] = $value;
+    return true;
+}
+class WP_REST_Response {
+    public function __construct(public $data, public $status) {}
+}
+class VoteRequest {
+    public function __construct(private $payload, private $id = 1) {}
+    public function get_param($key) { return $key === 'id' ? $this->id : null; }
+    public function get_json_params() { return $this->payload; }
+}
 require __DIR__ . DIRECTORY_SEPARATOR . 'mostwanted-cpt-rest.php';
 
 function check($condition, $message) {
@@ -64,3 +86,17 @@ $report = mw_map_report_item(1);
 check($report['rid'] === '298932732', 'Historical public reports recover RID');
 check(strpos(json_encode($report), 'PRIVATE') === false, 'RID recovery preserves reporter privacy');
 echo "OK WordPress historical RID normalization\n";
+$GLOBALS['test_meta']['_mw_community_verification'] = ['up' => 0, 'down' => 0, 'votesByVoter' => [], 'feedback' => []];
+$vote = static fn($id, $type, $reason = '') => mw_rest_report_community_verification(new VoteRequest([
+    'voterId' => $id, 'voteType' => $type, 'reason' => $reason, 'voterName' => 'Comunidad',
+]));
+$first = $vote(str_repeat('a', 64), 'up');
+$second = $vote(str_repeat('b', 64), 'up');
+check($first->status === 200 && $first->data['voteIdentityVersion'] === 1 && $second->data['communityVerification']['up'] === 2, 'Distinct anonymous browsers retain separate votes');
+$changed = $vote(str_repeat('a', 64), 'down', 'No coincide con la evidencia');
+check($changed->data['communityVerification']['up'] === 1 && $changed->data['communityVerification']['down'] === 1, 'Changing a browser vote updates both counters');
+check($vote('forged', 'up')->status === 400, 'Reject invalid voter identities');
+check(mw_rest_report_community_verification(new VoteRequest(['voterId' => str_repeat('c', 64), 'voteType' => 'up'], 999))->status === 404, 'Never vote on an unrelated report for an unknown ID');
+$GLOBALS['concurrent_vote'] = true;
+check($vote(str_repeat('c', 64), 'up')->status === 409, 'Concurrent changes do not silently overwrite votes');
+echo "OK browser voting identity, counters, invalid requests and concurrent changes\n";

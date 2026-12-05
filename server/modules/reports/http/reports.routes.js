@@ -10,6 +10,7 @@ import { createSocialClubProxy } from '../services/socialClubProxy.service.js';
 import { editReport } from '../services/editReport.service.js';
 import { editPlayer } from '../services/editPlayer.service.js';
 import { accessReportData, readPublicPlayerProfile } from '../services/reportReads.service.js';
+import { browserVoter } from '../services/browserVote.service.js';
 
 /**
  * Registra endpoints de salud, alta de reporte y antecedentes por jugador.
@@ -42,14 +43,14 @@ export function registerReportsRoutes(app, deps) {
     return res.status(result.status).json(result.payload);
   });
 
-  app.get('/api/reports/search', rateLimits.general, requirePrivateSession, async (req, res) => {
+  app.get('/api/reports/search', rateLimits.general, async (req, res) => {
     const result = await searchArchive({
       config: wordpressReportsConfig, query: req.query.q, page: req.query.page ?? 1,
     });
     return res.status(result.status).json(result.payload);
   });
 
-  app.get('/api/reports/crews/search', rateLimits.general, requirePrivateSession, async (req, res) => {
+  app.get('/api/reports/crews/search', rateLimits.general, async (req, res) => {
     const result = await searchCrews({ query: req.query.q });
     return res.status(result.status).json(result.payload);
   });
@@ -117,7 +118,7 @@ export function registerReportsRoutes(app, deps) {
     return res.status(result.status).json(result.payload);
   });
 
-  app.get('/api/reports/player-insights', rateLimits.general, requirePrivateSession, async (req, res) => {
+  app.get('/api/reports/player-insights', rateLimits.general, async (req, res) => {
     const result = await accessReportData({
       config: wordpressReportsConfig, username: req.query.username || '', rid: req.query.rid || '',
     });
@@ -132,13 +133,16 @@ export function registerReportsRoutes(app, deps) {
     const result = await readPublicPlayerProfile({ username, rid });
     return res.json(result);
   });
-  app.get('/api/reports/:id', rateLimits.general, requirePrivateSession, async (req, res) => {
+  app.get('/api/reports/:id', rateLimits.general, async (req, res) => {
     const result = await accessReportData({ config: wordpressReportsConfig, reportId: req.params.id });
     return res.status(result.status).json(result.payload);
   });
-  app.post('/api/reports/:id/community-verification', rateLimits.general, requirePrivateSession, requireNonEmptyBody, async (req, res) => {
+  app.post('/api/reports/:id/community-verification', rateLimits.vote, requireNonEmptyBody, async (req, res) => {
+    if (!wordpressReportsConfig?.apiSecret) {
+      return res.status(503).json({ ok: false, error: 'La votación no está configurada.' });
+    }
     const result = await accessReportData({
-      config: wordpressReportsConfig, reportId: req.params.id, user: getSessionUser(req),
+      config: wordpressReportsConfig, reportId: req.params.id, voterId: browserVoter(req, res, wordpressReportsConfig.apiSecret),
       vote: { voteType: req.body.voteType, reason: req.body.reason || '', voterName: req.body.voterName || '' },
     });
     return res.status(result.status).json(result.payload);

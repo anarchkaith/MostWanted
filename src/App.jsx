@@ -145,10 +145,14 @@ function App() {
     );
   }
 
-  const canUseReports = Boolean(user) || isDemo;
-  const isLandingPage = path === '/inicio' || (path === '/' && !canUseReports);
-  if (!canUseReports && !isLandingPage) return <AccessScreen onLogin={handleLogin} error={sessionError} />;
+  const canUseReports = true;
+  const isLandingPage = path === '/inicio';
+  if (!user && !isDemo && path === '/denunciar') return <AccessScreen onLogin={handleLogin} error={sessionError} />;
   const startReport = (player = null) => {
+    if (!user && !isDemo) {
+      handleLogin();
+      return;
+    }
     setSearchPlayer(player);
     setReportPlayer(player);
     setReportModalOpen(true);
@@ -184,7 +188,7 @@ function App() {
       />
       {/* Modal de ayuda */}
       <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
-      {user && isLoading && reportId && !reporteSeleccionado && <Skeleton label="Cargando reporte…" rows={4} />}
+      {isLoading && reportId && !reporteSeleccionado && <Skeleton label="Cargando reporte…" rows={4} />}
       {sessionError && <p className="rfm-submit-error" role="alert">{sessionError}</p>}
       {user && expedienteId && <p className="rfm-submit-error" role="alert">Este enlace antiguo usa una numeración temporal que ya no está disponible. Busca al jugador o abre el enlace estable del reporte.</p>}
       {isAdminScreen && user && capabilities.viewAccounts && reportId && !reporteSeleccionado && <p className="rfm-submit-error" role="alert">Este reporte no está disponible en el archivo público. Puede estar sin publicar o haberse retirado. <a href="/admin" onClick={event => { event.preventDefault(); navigate('/admin'); }}>Volver al panel</a></p>}
@@ -213,7 +217,7 @@ function App() {
         <AccessScreen onLogin={handleLogin} />
       )}
 
-      {user && reporteSeleccionado && (
+      {reporteSeleccionado && (
         <ReportDetailModal
           key={`${reporteSeleccionado.id}:${user?.id || ''}`}
           reporte={reporteSeleccionado}

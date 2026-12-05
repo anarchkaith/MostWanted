@@ -10,11 +10,11 @@ import { createCaseReportsSource } from '../../expedientes/services/caseReports.
 const config = { enabled: true, baseUrl: 'https://wordpress.test', apiSecret: 'test-secret', timeoutMs: 1000 };
 const logger = { error() {}, info() {} };
 
-test('all report read surfaces deny anonymous callers before accessing data, even with client-supplied identity', async () => {
+test('private report surfaces and submission deny anonymous callers', async () => {
   const app = express();
   app.use(express.json());
   const deps = { wordpressReportsConfig: config, rateLimits: {
-    general: (_req, _res, next) => next(), webhook: (_req, _res, next) => next(),
+    general: (_req, _res, next) => next(), webhook: (_req, _res, next) => next(), vote: (_req, _res, next) => next(),
   }, maybeRequireSessionAuth: (_req, _res, next) => next(),
   requireNonEmptyBody: (_req, _res, next) => next(), requireBodyObject: (_req, _res, next) => next() };
   registerReportsRoutes(app, deps);
@@ -23,8 +23,8 @@ test('all report read surfaces deny anonymous callers before accessing data, eve
   const server = await new Promise(resolve => { const instance = app.listen(0, '127.0.0.1', () => resolve(instance)); });
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    for (const path of ['/api/reports/search?q=Player', '/api/reports/7', '/api/reports/mine',
-      '/api/reports/7/edit', '/api/reports/player-insights?username=Player',
+    for (const path of ['/api/reports/mine',
+      '/api/reports/7/edit',
       '/api/players/investigate?username=Player',
       '/api/expedientes/search?q=Player', '/api/expedientes/exp-test']) {
       const response = await fetch(base + path, { headers: { Authorization: 'Bearer test-secret', 'X-User-Id': '123' } });
@@ -32,10 +32,6 @@ test('all report read surfaces deny anonymous callers before accessing data, eve
       assert.equal(response.headers.get('cache-control'), 'private, no-store', path);
       assert.equal((await response.json()).code, 'auth_required', path);
     }
-    const vote = await fetch(base + '/api/reports/7/community-verification', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"voteType":"up","voterId":"123"}',
-    });
-    assert.equal(vote.status, 401);
     const submission = await fetch(base + '/api/reports', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"report":{"nickname":"Player"}}',
     });
@@ -51,10 +47,12 @@ test('scoped backend requests use the existing WordPress secret and verified vot
     calls.push({ url: new URL(url), options });
     assert.equal(options.headers.Authorization, 'Bearer test-secret');
     if (String(url).includes('community-verification')) {
-      assert.equal(JSON.parse(options.body).voterId, '123');
-      return Response.json({ ok: true, communityVerification: { up: 2, down: 0, votesByVoter: { SECRET: true }, confirmations: [{ reason: 'Reason', voterId: 'SECRET' }] } });
+      assert.equal(JSON.parse(options.body).voterId, 'a'.repeat(64));
+      return Response.json({ ok: true, voteIdentityVersion: 1, communityVerification: { up: 2, down: 0, votesByVoter: { SECRET: true }, confirmations: [{ reason: 'Reason', voterId: 'SECRET' }] } });
     }
-    if (String(url).includes('player-insights')) return Response.json({ ok: true, player: { rid: '123', names: [] } });
+    if (String(url).includes('player-insights')) return Response.json({ ok: true, player: {
+      rid: '123', names: [], privateIdentity: 'SECRET', crewHistory: [{ name: 'Crew', author: 'SECRET' }],
+    } });
     return Response.json({ ok: true, report: { id: 7, nickname: 'Player', rid: '123', reporter: { name: 'SECRET' } } });
   };
   try {
@@ -67,8 +65,9 @@ test('scoped backend requests use the existing WordPress secret and verified vot
     assert.equal(insights.status, 200);
     assert.equal(calls[1].url.searchParams.get('rid'), '123');
     assert.deepEqual(insights.payload.player.names, [{ name: 'Old Name', time: 1700000000 }]);
+    assert.doesNotMatch(JSON.stringify(insights.payload), /SECRET/);
     assert.equal(insights.payload.player.avatars.length, 2);
-    const vote = await accessReportData({ config, reportId: '7', user: { id: '123' },
+    const vote = await accessReportData({ config, reportId: '7', voterId: 'a'.repeat(64),
       vote: { voteType: 'up', reason: '', voterName: 'Player', voterId: 'FORGED' }, logger });
     assert.equal(vote.status, 200);
     assert.doesNotMatch(JSON.stringify(vote), /SECRET|FORGED/);
@@ -82,6 +81,47 @@ test('scoped backend requests use the existing WordPress secret and verified vot
     globalThis.fetch = async () => { throw new Error('offline'); };
     assert.equal((await accessReportData({ config, reportId: 7, logger })).status, 502);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('anonymous report reads and votes keep signed browser identities distinct and private', async () => {
+  const originalFetch = globalThis.fetch;
+  const identities = [];
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('community-verification')) {
+      identities.push(JSON.parse(options.body).voterId);
+      return Response.json({ ok: true, voteIdentityVersion: 1, communityVerification: { up: 1, down: 0 } });
+    }
+    return Response.json({ ok: true, report: { id: 7, nickname: 'Player', reporter: { name: 'PRIVATE' } } });
+  };
+  const app = express();
+  app.use(express.json());
+  const next = (_req, _res, callback) => callback();
+  registerReportsRoutes(app, { wordpressReportsConfig: config, rateLimits: { general: next, webhook: next, vote: next }, requireNonEmptyBody: next });
+  const server = await new Promise(resolve => { const instance = app.listen(0, '127.0.0.1', () => resolve(instance)); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const report = await originalFetch(`${base}/api/reports/7`);
+    assert.equal(report.status, 200);
+    assert.doesNotMatch(JSON.stringify(await report.json()), /PRIVATE/);
+    const vote = cookie => originalFetch(`${base}/api/reports/7/community-verification`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify({ voteType: 'up', voterId: 'FORGED' }),
+    });
+    const first = await vote();
+    assert.equal(first.status, 200);
+    const cookie = first.headers.get('set-cookie').split(';')[0];
+    assert.match(first.headers.get('set-cookie'), /HttpOnly/i);
+    await vote(cookie);
+    await vote();
+    await vote(cookie.replace(/.$/, 'x'));
+    assert.equal(identities[0], identities[1]);
+    assert.notEqual(identities[0], identities[2]);
+    assert.notEqual(identities[0], identities[3]);
+    assert.ok(identities.every(id => /^[a-f0-9]{64}$/.test(id)));
+  } finally {
+    globalThis.fetch = originalFetch;
+    await new Promise(resolve => server.close(resolve));
+  }
 });
 
 test('username-only lookups resolve RID server-side and enrich a player with no WordPress reports', async () => {

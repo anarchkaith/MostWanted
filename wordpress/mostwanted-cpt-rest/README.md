@@ -4,6 +4,8 @@ Plugin WordPress para registrar CPT de jugadores/reportes y exponer endpoints RE
 
 ## 1) Instalacion rapida
 
+Version 0.7.7: los votos usan una identidad de navegador firmada por el backend, no la IP del servidor intermediario. El plugin exige esa identidad en la ruta protegida y confirma la version del contrato; actualizaciones concurrentes devuelven 409 sin sobrescribir votos. Los votos anteriores se conservan, pero no es posible separar los que quedaron asociados a la misma IP del intermediario. Desplegar plugin, backend y frontend juntos.
+
 Version 0.7.6: añade ediciones manuales de antecedentes del jugador, solo para la administradora. `POST /players/edit` guarda en `_mw_player_overrides` alias manuales (hasta 30) y el crew activo elegido entre los crews conocidos (o ninguno). Las sincronizaciones de reportes no tocan esos datos ni el historial automático de crews. `player-insights` devuelve `manualAliases` y aplica el crew activo manual. Desplegar frontend, backend y plugin juntos; sin 0.7.6 el endpoint responde 404 y la edición falla explícitamente.
 
 Version 0.7.5: reemplaza el contador `loginCount`/`_mw_login_count` por `loginHistory`/`_mw_login_history`, un registro de hasta 50 fechas de inicio de sesion por cuenta (la mas reciente primero), en `/accounts/private` y en el administrador WordPress de la ficha. Evita presentar un total que nunca puede ser exacto para cuentas previas a esta funcionalidad; en su lugar expone las fechas concretas que si se registraron. No reconstruye inicios de sesion anteriores a la introduccion de este registro. Desplegar frontend, backend y plugin juntos; un contrato antiguo (`loginCount`) devuelve un error explicito.

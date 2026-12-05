@@ -45,7 +45,7 @@ test('configuration, missing plugin and malformed results are explicit failures'
 test('registered search endpoint proxies the query with backend-only authorization', async () => {
   const routes = new Map();
   registerReportsRoutes({ get(path, ...handlers) { routes.set(path, handlers); }, post() {} }, {
-    wordpressReportsConfig: config, rateLimits: { general() {}, webhook() {} },
+    wordpressReportsConfig: config, rateLimits: { general() {}, webhook() {}, vote() {} },
   });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
