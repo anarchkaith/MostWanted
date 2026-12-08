@@ -1,3 +1,11 @@
+.player-research-control {
+  padding: 0 20px 20px;
+}
+
+.player-research-control > button {
+  max-width: 100%;
+}
+
 .player-research {
   margin-top: 1.25rem;
   padding: 1rem;

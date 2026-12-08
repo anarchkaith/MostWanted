@@ -132,10 +132,10 @@ export default function PlayerDossierFile({
       </div>
     </section>
 
-    {(classification || verification) && <div className="dz-analysis" role="group" aria-label="Análisis y valoración del caso">
-      {classification && <div className="dz-section dz-analysis__item">{classification}</div>}
-      {verification && <div className="dz-section dz-analysis__item">{verification}</div>}
+    {classification && <div className="dz-analysis">
+      <div className="dz-section dz-analysis__item">{classification}</div>
     </div>}
+    {verification}
 
     {caseManagement}
   </div>;

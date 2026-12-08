@@ -77,7 +77,7 @@ export function PlayerCaseClassification({ classification, text, loading, waitin
 }
 
 export function PlayerCommunityVerification({ votes, loading }) {
-  return <section className="case-section case-verification">
+  return <section className="case-verification" aria-label="Verificación comunitaria">
     <h3>Verificación comunitaria</h3>
     {loading ? <Skeleton label="Cargando votos de los reportes…" /> : <>
       <dl className="case-votes">
@@ -85,7 +85,6 @@ export function PlayerCommunityVerification({ votes, loading }) {
         <div><dt>Reportes falsos</dt><dd>{votes.percent === null ? '—' : `${100 - votes.percent}%`}</dd></div>
         <div><dt>Votos emitidos</dt><dd>{votes.total}</dd></div>
       </dl>
-      {votes.percent !== null && <meter min="0" max="100" value={votes.percent} aria-label="Porcentaje de votos legítimos" />}
     </>}
   </section>;
 }
