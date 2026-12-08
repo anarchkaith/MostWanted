@@ -2,9 +2,12 @@ import { readWordpressReport, readWordpressPlayerInsights, postWordpressReportVo
 import { hasWordpressReportsConfig } from '../../../reports/wordpressConfig.js';
 import { publicReport } from '../../expedientes/services/caseReports.service.js';
 import { buildScAvatarCandidates, fetchScCacheAliases, fetchScCacheRidByName } from '../../../reportes/store.js';
+import { createSocialClubProxy } from './socialClubProxy.service.js';
 
 const MAX_PLAYER_NAMES = 60;
 const MAX_PLAYER_AVATARS = 8;
+const SOCIAL_CLUB_NAME = /^[A-Za-z0-9_-]{1,32}$/;
+const defaultSocialClub = createSocialClubProxy();
 
 function nameKey(value) {
   return String(value || '').trim().toLowerCase();
@@ -60,13 +63,27 @@ function publicPlayerInsights(player) {
 /**
  * Completa el perfil con nombres historicos y avatares a partir del RID (sc-cache y Rockstar).
  */
-async function enrichPlayerWithRid(player, { rid = '', username = '' } = {}) {
+async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub = defaultSocialClub } = {}) {
   let normalizedRid = String(rid || player?.rid || '').trim();
-  if (!normalizedRid && username.trim()) normalizedRid = await fetchScCacheRidByName({ username: username.trim() });
+  let account = null;
+  const cleanName = username.trim();
+  if (!normalizedRid && cleanName) {
+    const socialLookup = SOCIAL_CLUB_NAME.test(cleanName) ? socialClub.searchPlayers({ name: cleanName }) : null;
+    normalizedRid = await fetchScCacheRidByName({ username: cleanName });
+    if (!normalizedRid && socialLookup) {
+      const result = await socialLookup;
+      if (result.status !== 200) throw new Error('socialclub_player_lookup_unavailable');
+      const matches = result.payload.accounts.filter(entry => nameKey(entry.name) === nameKey(cleanName));
+      const ids = new Set(matches.map(entry => entry.rid));
+      if (ids.size > 1) throw new Error('ambiguous_socialclub_player');
+      account = matches[0] || null;
+      normalizedRid = account?.rid || '';
+    }
+  }
   if (!/^\d+$/.test(normalizedRid)) return player;
 
   const scCache = await fetchScCacheAliases({ rid: normalizedRid });
-  const names = mergeNameEntries(player?.names || [], scCache.names || []);
+  const names = mergeNameEntries(player?.names || [], scCache.names || [], account ? [account.name] : []);
   const avatars = mergeAvatarUrls(player?.avatars || [], buildScAvatarCandidates(normalizedRid));
   if (!player && names.length === 0 && avatars.length === 0) return null;
 
@@ -81,12 +98,12 @@ async function enrichPlayerWithRid(player, { rid = '', username = '' } = {}) {
 /**
  * Datos públicos de un jugador (nombres y avatares externos), sin reportes internos.
  */
-export async function readPublicPlayerProfile({ username = '', rid = '' } = {}) {
-  const player = await enrichPlayerWithRid(null, { rid, username: username.trim() });
+export async function readPublicPlayerProfile({ username = '', rid = '', socialClub = defaultSocialClub } = {}) {
+  const player = await enrichPlayerWithRid(null, { rid, username: username.trim(), socialClub });
   return { ok: true, player };
 }
 
-export async function accessReportData({ config, reportId, username = '', rid = '', vote, voterId, logger = console }) {
+export async function accessReportData({ config, reportId, username = '', rid = '', vote, voterId, socialClub = defaultSocialClub, logger = console }) {
   if (!hasWordpressReportsConfig(config)) {
     return { status: 503, payload: { ok: false, error: 'La consulta requiere configurar la integracion con WordPress.' } };
   }
@@ -128,7 +145,7 @@ export async function accessReportData({ config, reportId, username = '', rid = 
       return { status: 200, payload: { ok: true, report: publicReport(data.report) } };
     }
     if (data.player !== null && (!data.player || typeof data.player !== 'object' || Array.isArray(data.player))) throw new Error('invalid_player_response');
-    const player = await enrichPlayerWithRid(publicPlayerInsights(data.player), { rid, username: username.trim() });
+    const player = await enrichPlayerWithRid(publicPlayerInsights(data.player), { rid, username: username.trim(), socialClub });
     return { status: 200, payload: { ok: true, player } };
   } catch (error) {
     logger.error('[reports] No se pudo consultar o actualizar el reporte.', { status: error.status || 0, message: error.message });

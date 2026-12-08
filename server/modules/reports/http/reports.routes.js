@@ -120,7 +120,7 @@ export function registerReportsRoutes(app, deps) {
 
   app.get('/api/reports/player-insights', rateLimits.general, async (req, res) => {
     const result = await accessReportData({
-      config: wordpressReportsConfig, username: req.query.username || '', rid: req.query.rid || '',
+      config: wordpressReportsConfig, username: req.query.username || '', rid: req.query.rid || '', socialClub,
     });
     return res.status(result.status).json(result.payload);
   });
@@ -130,8 +130,13 @@ export function registerReportsRoutes(app, deps) {
     if ((!username && !rid) || username.length > 128 || (rid && !/^\d{1,30}$/.test(rid))) {
       return res.status(400).json({ ok: false, error: 'Indica un nombre o RID valido.' });
     }
-    const result = await readPublicPlayerProfile({ username, rid });
-    return res.json(result);
+    try {
+      const result = await readPublicPlayerProfile({ username, rid, socialClub });
+      return res.json(result);
+    } catch (error) {
+      console.error('[reports] No se pudo consultar el perfil público.', { message: error.message });
+      return res.status(502).json({ ok: false, error: 'No se pudo consultar el perfil público. Intentá nuevamente.' });
+    }
   });
   app.get('/api/reports/:id', rateLimits.general, async (req, res) => {
     const result = await accessReportData({ config: wordpressReportsConfig, reportId: req.params.id });

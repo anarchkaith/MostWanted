@@ -161,6 +161,69 @@ test('public lookup returns sc-cache names and avatars without WordPress reports
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('username lookups fall back to an exact Social Club match when sc-cache has no RID', async () => {
+  const originalFetch = globalThis.fetch;
+  const socialClub = { async searchPlayers() { return { status: 200, payload: { accounts: [
+    { rid: '999', name: 'ElforajiidoOther' },
+    { rid: '127326336', name: 'Elforajiido' },
+  ] } }; } };
+  globalThis.fetch = async url => {
+    const href = String(url);
+    if (href.startsWith('https://sc-cache.com/')) return new Response(null, { status: 404 });
+    if (href.includes('player-insights')) return Response.json({ ok: true, player: null });
+    throw new Error(`Unexpected request: ${href}`);
+  };
+  try {
+    for (const result of [
+      await readPublicPlayerProfile({ username: 'elforajiido', socialClub }),
+      (await accessReportData({ config, username: 'elforajiido', socialClub, logger })).payload,
+    ]) {
+      assert.equal(result.player.rid, '127326336');
+      assert.deepEqual(result.player.names, [{ name: 'Elforajiido', time: 0 }]);
+      assert.equal(result.player.avatars.length, 2);
+      assert.equal(result.player.reports, undefined);
+    }
+    const partialOnly = { async searchPlayers() { return { status: 200, payload: { accounts: [
+      { rid: '999', name: 'ElforajiidoOther' },
+    ] } }; } };
+    assert.equal((await readPublicPlayerProfile({ username: 'Elforajiido', socialClub: partialOnly })).player, null);
+    const ambiguous = { async searchPlayers() { return { status: 200, payload: { accounts: [
+      { rid: '1', name: 'Elforajiido' }, { rid: '2', name: 'ELFORAJIIDO' },
+    ] } }; } };
+    await assert.rejects(readPublicPlayerProfile({ username: 'Elforajiido', socialClub: ambiguous }), /ambiguous_socialclub_player/);
+    const unavailable = { async searchPlayers() { return { status: 502, payload: { ok: false } }; } };
+    await assert.rejects(readPublicPlayerProfile({ username: 'Elforajiido', socialClub: unavailable }), /socialclub_player_lookup_unavailable/);
+    assert.equal((await accessReportData({ config, username: 'Elforajiido', socialClub: unavailable, logger })).status, 502);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('public lookup route uses the shared Social Club proxy and reports upstream failures', async () => {
+  const originalFetch = globalThis.fetch;
+  const socialClub = { async searchPlayers() { return { status: 200, payload: { accounts: [
+    { rid: '127326336', name: 'Elforajiido' },
+  ] } }; } };
+  const app = express();
+  const next = (_req, _res, callback) => callback();
+  registerReportsRoutes(app, { socialClub, wordpressReportsConfig: config,
+    rateLimits: { general: next, webhook: next, vote: next }, requireNonEmptyBody: next });
+  const server = await new Promise(resolve => { const instance = app.listen(0, '127.0.0.1', () => resolve(instance)); });
+  globalThis.fetch = async url => String(url).startsWith('https://sc-cache.com/')
+    ? new Response(null, { status: 404 }) : originalFetch(url);
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/api/players/public-lookup?username=Elforajiido`;
+    const response = await originalFetch(url);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).player.rid, '127326336');
+    socialClub.searchPlayers = async () => ({ status: 502, payload: { ok: false } });
+    const failed = await originalFetch(url);
+    assert.equal(failed.status, 502);
+    assert.equal((await failed.json()).ok, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test('case source refuses an unscoped archive read or missing existing secret', async () => {
   const source = createCaseReportsSource({ config, fetchImpl: () => assert.fail('Unexpected bulk request') });
   await assert.rejects(source({}), /player_identity_required/);
