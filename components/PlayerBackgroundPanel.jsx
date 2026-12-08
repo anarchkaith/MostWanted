@@ -5,7 +5,6 @@ import { enrichRecordedCrews, mergePlayerProfile } from '../src/services/playerP
 import { findRecordedCrew } from '../src/services/crewSearch';
 import { fetchSocialClubAccount } from '../src/services/socialClubCareer';
 import PlayerIdentification from './player/PlayerIdentification';
-import PlayerAvatarHistory from './player/PlayerAvatarHistory';
 import PlayerNameHistory from './player/PlayerNameHistory';
 import PlayerCrewHistory from './player/PlayerCrewHistory';
 import PlayerInsightsEditor from './player/PlayerInsightsEditor';
@@ -114,9 +113,6 @@ export default function PlayerBackgroundPanel({
     .filter(entry => normalizeName(entry.name) !== displayedName), [displayedProfile, displayedName]);
   const currentHistoryLookup = historyLookup.key === historyKey ? historyLookup : { details: {}, loading: false, failed: false };
   const crewEntries = enrichRecordedCrews(displayedProfile?.crewHistory || [], currentHistoryLookup.details);
-  const avatarHistory = investigation && (
-    <PlayerAvatarHistory avatars={displayedProfile?.historicalAvatars || []} playerName={investigation.nombre} onOpen={setExpandedAvatar} />
-  );
   const showHistory = Boolean(investigation || !error);
   const namesPanel = showHistory && <PlayerNameHistory entries={otherNameEntries} ready={Boolean(investigation)} />;
   const crewsPanel = showHistory && <PlayerCrewHistory entries={crewEntries} ready={Boolean(investigation)} />;
@@ -157,7 +153,7 @@ export default function PlayerBackgroundPanel({
             insights={investigation.reportInsights} username={username} rid={rid} onSaved={reload} />}
 
           {variant === 'dossier' && <PlayerDossierFile investigation={investigation} username={username} rid={rid} isLoading={isLoading} error={error}
-            names={otherNameEntries} crews={crewEntries} historicalAvatars={displayedProfile?.historicalAvatars || []}
+            names={otherNameEntries} crews={crewEntries}
             crewLookup={currentCrewLookup} onRetryCrew={() => setCrewAttempt(value => value + 1)}
             historyLookup={currentHistoryLookup} onRetryHistory={() => setHistoryAttempt(value => value + 1)}
             onOpenAvatar={setExpandedAvatar} classification={classification} verification={verification} caseManagement={caseManagement} />}
@@ -169,7 +165,6 @@ export default function PlayerBackgroundPanel({
               <h3 className="pbp-panel-title">Historial</h3>
               {namesPanel}
               {crewsPanel}
-              {avatarHistory}
             </section>
           </div>}
         </div>

@@ -7,6 +7,7 @@ import PlayerAvatarImage from '../PlayerAvatarImage';
 import { VALIDATION_LABELS, CATEGORY_LABELS, filterCaseReports, reportCategories, formatCaseDate, severityClassName } from '../../src/services/casePresentation';
 import { reportEvidence } from '../../src/services/reportEvidence';
 import { isRockstarPlayerAvatar } from '../../src/services/playerAvatars';
+import { buildCrewLink } from '../../shared/crewLink';
 
 const EMPTY_FILTERS = { category: '', validation: '', from: '', to: '', query: '' };
 const PAGE_SIZE = 10;
@@ -16,14 +17,18 @@ function ReportPreview({ report, nameOnly, onOpenReport }) {
   const avatars = reportEvidence({ evidence: [...new Set([report.avatar1, report.avatar2].filter(Boolean))] })
     .filter(avatar => avatar.src && !failedAvatars.includes(avatar.src));
   const categories = reportCategories(report);
+  const crews = (Array.isArray(report.crews) ? report.crews : []).map(buildCrewLink).filter(Boolean);
   const evidenceCount = reportEvidence(report).length;
   const prefix = `case-report-${report.id}`;
-  const description = [`${prefix}-categories`, report.motivo && `${prefix}-reason`, `${prefix}-facts`,
+  const description = [crews.length && `${prefix}-crews`, `${prefix}-categories`, `${prefix}-facts`,
     nameOnly && `${prefix}-association`, `${prefix}-votes`].filter(Boolean).join(' ');
   return <article className="case-report-card">
     <button type="button" className="case-report-card__button" onClick={() => onOpenReport(report)}
       aria-label={`Ver detalles del reporte ${report.id} de ${report.usuario}`} aria-describedby={description}>
-      <span className="case-report-card__banner">MostWanted</span>
+      {crews.length > 0 && <span id={`${prefix}-crews`} className="case-report-card__banner">
+        <span>{crews.length === 1 ? 'Crew registrada' : 'Crews registradas'}</span>
+        <strong className="notranslate" translate="no">{crews.map(crew => crew.name).join(' · ')}</strong>
+      </span>}
       <span className="case-report-card__identity">
         <span className="case-report-card__subject">
           <span className="case-report-card__number">Reporte #{report.id}</span>
@@ -43,10 +48,6 @@ function ReportPreview({ report, nameOnly, onOpenReport }) {
             {CATEGORY_LABELS[category] || String(category).toUpperCase()}
           </span>) : <span>Sin datos</span>}</span>
       </span>
-      {report.motivo && <span id={`${prefix}-reason`} className="case-report-card__reason">
-        <span>Motivo reportado · extracto</span>
-        <span>{report.motivo}</span>
-      </span>}
       <span id={`${prefix}-facts`} className="case-report-card__facts">
         <span>{formatCaseDate(report.fecha)}</span>
         <span>{VALIDATION_LABELS[report.validacion] || report.validacion || 'Sin datos'}</span>

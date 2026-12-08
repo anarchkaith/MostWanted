@@ -2,7 +2,6 @@ import Skeleton from '../ui/Skeleton';
 import { publicDataText } from '../../shared/publicDataText.js';
 import PlayerObservations from '../PlayerObservations';
 import CurrentPlayerAvatars from './CurrentPlayerAvatars';
-import PlayerAvatarHistory from './PlayerAvatarHistory';
 import SocialClubProfileLink from './SocialClubProfileLink';
 import CrewChip from '../CrewChip';
 import { getCrewPrivacyLabel } from '../../src/services/crewSearch';
@@ -66,7 +65,7 @@ function CrewList({ entries }) {
 }
 
 export default function PlayerDossierFile({
-  investigation, username, rid, isLoading, error, names, crews, historicalAvatars, onOpenAvatar,
+  investigation, username, rid, isLoading, error, names, crews, onOpenAvatar,
   classification = null, verification = null, caseManagement = null,
   crewLookup = { status: 'idle' }, onRetryCrew, historyLookup = {}, onRetryHistory,
 }) {
@@ -127,7 +126,6 @@ export default function PlayerDossierFile({
           {loadingIdentity
             ? <Skeleton label="Cargando avatares…" rows={2} />
             : investigation && <CurrentPlayerAvatars key={`${investigation.rid}:${investigation.nombre}`} investigation={investigation} onOpen={onOpenAvatar} label="Avatares actuales" />}
-          {ready && historicalAvatars.length > 0 && <PlayerAvatarHistory avatars={historicalAvatars} playerName={investigation.nombre} onOpen={onOpenAvatar} label="Avatares anteriores" />}
         </aside>}
       </div>
     </section>
