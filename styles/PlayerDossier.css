@@ -213,6 +213,50 @@
   text-transform: uppercase;
 }
 
+.pbp-avatar-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: min(100%, 150px);
+  padding: 0.65rem;
+  border: 1px solid rgba(0, 255, 255, 0.18);
+  background: linear-gradient(160deg, rgba(0, 255, 255, 0.07), rgba(10, 10, 10, 0.96) 70%);
+  color: rgba(215, 241, 242, 0.7);
+  text-align: center;
+}
+
+.pbp-avatar-placeholder svg {
+  display: block;
+  width: 100%;
+  max-width: 90px;
+  fill: none;
+  stroke-linecap: square;
+  stroke-linejoin: round;
+}
+
+.pbp-avatar-placeholder__frame {
+  stroke: rgba(120, 229, 232, 0.55);
+  stroke-width: 1.5;
+}
+
+.pbp-avatar-placeholder__figure {
+  fill: rgba(120, 229, 232, 0.09);
+  stroke: rgba(160, 219, 220, 0.55);
+  stroke-width: 2;
+}
+
+.pbp-avatar-placeholder__line {
+  stroke: rgba(120, 229, 232, 0.4);
+  stroke-width: 1;
+}
+
+.pbp-avatar-placeholder span {
+  font-size: 0.65rem;
+  line-height: 1.3;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .pbp-current__info {
   display: flex;
   flex-direction: column;

@@ -49,7 +49,7 @@ function NameList({ entries }) {
 
 function CrewList({ entries }) {
   return <ul className="dz-crews">
-    {entries.map(crew => <li key={crew.socialClub ? `social-club-${crew.socialClub.id}` : `history-${crew.name}`} className="dz-crews__item">
+    {entries.map((crew, index) => <li key={`${crew.url}-${index}`} className="dz-crews__item">
       {crew.socialClub && <img className="dz-crews__emblem"
         src={`https://prod.cloud.rockstargames.com/crews/sc/6266/${crew.socialClub.id}/publish/emblem/emblem_256.png`}
         alt="" width="80" height="80" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
@@ -68,7 +68,7 @@ function CrewList({ entries }) {
 export default function PlayerDossierFile({
   investigation, username, rid, isLoading, error, names, crews, historicalAvatars, onOpenAvatar,
   classification = null, verification = null, caseManagement = null,
-  crewLookup = { status: 'idle' }, onRetryCrew,
+  crewLookup = { status: 'idle' }, onRetryCrew, historyLookup = {}, onRetryHistory,
 }) {
   const ready = Boolean(investigation);
   const showHistory = ready || !error;
@@ -77,8 +77,9 @@ export default function PlayerDossierFile({
   const accountStatus = investigation?.accountStatus;
   const loadingIdentity = isLoading || (!ready && !error);
 
-  const hasAvatars = Boolean(investigation?.avatares?.length) || historicalAvatars.length > 0;
   const shownRid = investigation?.rid || rid;
+  const currentCrews = crews.filter(crew => crew.isCurrent);
+  const recordedCrews = crews.filter(crew => !crew.isCurrent);
 
   return <div className="dz-file">
     <section className="dz-identity" aria-label="Identificación">
@@ -97,9 +98,9 @@ export default function PlayerDossierFile({
               : <NameList entries={names} />}
           </div>}
 
-          {ready && (crews.length > 0 || ['loading', 'error', 'not-found', 'details-error'].includes(crewLookup.status)) && <div className="dz-subsection">
-            <h4 className="dz-label">Crews y afiliaciones</h4>
-            <CrewList entries={crews} />
+          {ready && (currentCrews.length > 0 || ['loading', 'error', 'not-found', 'details-error'].includes(crewLookup.status)) && <div className="dz-subsection">
+            <h4 className="dz-label">Crew actual</h4>
+            <CrewList entries={currentCrews} />
             {crewLookup.status === 'loading' && <Skeleton label="Consultando crew…" rows={1} />}
             {crewLookup.status === 'error' && <p className="dz-crews__error" role="alert">
               No se pudo consultar la crew: {publicDataText(crewLookup.error)} <button type="button" onClick={onRetryCrew}>Reintentar</button>
@@ -112,9 +113,17 @@ export default function PlayerDossierFile({
               No se encontraron detalles para el ID de esta crew.
             </p>}
           </div>}
+          {ready && recordedCrews.length > 0 && <div className="dz-subsection">
+            <h4 className="dz-label">Crews donde participó</h4>
+            <CrewList entries={recordedCrews} />
+            {historyLookup.loading && <Skeleton label="Consultando crews registradas…" rows={1} />}
+            {historyLookup.failed && <p className="dz-crews__error" role="alert">
+              No se pudieron consultar los detalles de algunas crews. <button type="button" onClick={onRetryHistory}>Reintentar</button>
+            </p>}
+          </div>}
         </div>
 
-        {(loadingIdentity || hasAvatars) && <aside className="dz-identity__media" aria-label="Avatares del jugador">
+        {(loadingIdentity || ready) && <aside className="dz-identity__media" aria-label="Avatares del jugador">
           {loadingIdentity
             ? <Skeleton label="Cargando avatares…" rows={2} />
             : investigation && <CurrentPlayerAvatars key={`${investigation.rid}:${investigation.nombre}`} investigation={investigation} onOpen={onOpenAvatar} label="Avatares actuales" />}

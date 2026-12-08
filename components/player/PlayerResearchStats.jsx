@@ -14,6 +14,16 @@ import { careerAwardLevelLabel } from '../../src/services/socialClubCareerEs';
 const RING_RADIUS = 36;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
+function ResearchEmpty({ title, detail }) {
+  return <div className="player-research__blank" role="status">
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path d="M8 36h32M12 30V19m8 11V12m8 18v-7m8 7V16" />
+      <path d="M9 10l30 29" />
+    </svg>
+    <div><strong>{title}</strong>{detail && <span>{detail}</span>}</div>
+  </div>;
+}
+
 function StatList({ rows }) {
   if (!rows.length) return null;
   return <dl className="player-research__records">
@@ -112,7 +122,7 @@ function CareerSectionContent({ section, payload, groups, selectedCategory, onSe
   }
 
   const group = groups.find(item => item.name === selectedCategory) || groups[0];
-  if (!group) return <p className="player-research__empty">Esta sección no tiene categorías.</p>;
+  if (!group) return <ResearchEmpty title="Sin registros disponibles" />;
   if (section === 'stats') {
     const searching = filter.trim().length > 0;
     const visible = searching ? searchCareerGroups(groups, filter) : [group];
@@ -224,9 +234,11 @@ export default function PlayerResearchStats({ rid }) {
       <div id={`player-research-panel-${section}`} role="tabpanel" aria-labelledby={`player-research-tab-${section}`} tabIndex={0}>
         {state.status === 'loading' && <Skeleton label={`Consultando ${sectionLabel.toLocaleLowerCase()}…`} rows={4} />}
         {state.status === 'error' && <ErrorAlert error={state.error} onRetry={() => setAttempt(count => count + 1)} />}
-        {state.status === 'ready' && !state.payload?.hasCareer && <p className="player-research__empty">Sin datos de carrera para {platformLabel}.</p>}
+        {state.status === 'ready' && !state.payload?.hasCareer && <ResearchEmpty title="Sin datos de carrera" detail={platformLabel} />}
+        {state.status === 'ready' && state.payload?.hasCareer && state.payload.rows.length === 0 &&
+          <ResearchEmpty title="Sin registros disponibles" detail={sectionLabel} />}
 
-        {model && <div className="player-research__career">
+        {model && state.payload.rows.length > 0 && <div className="player-research__career">
         {model.overview.length > 0 && <section className="player-research__section">
           <div className="player-research__section-heading">
             <h4>Resumen de carrera</h4>
@@ -296,7 +308,7 @@ export default function PlayerResearchStats({ rid }) {
         </div>
         </div>}
 
-        {state.status === 'ready' && state.payload?.hasCareer && section !== 'overview' && <>
+        {state.status === 'ready' && state.payload?.hasCareer && state.payload.rows.length > 0 && section !== 'overview' && <>
         <div className="player-research__section-heading player-research__data-heading">
           <h4>{sectionLabel}</h4>
           <span>{state.payload.rows.length} registros disponibles</span>

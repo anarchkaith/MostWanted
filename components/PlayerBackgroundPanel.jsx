@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import usePlayerInvestigation from './usePlayerInvestigation';
 import ImageViewer from './ImageViewer';
-import { mergePlayerProfile } from '../src/services/playerProfile';
+import { enrichRecordedCrews, mergePlayerProfile } from '../src/services/playerProfile';
+import { findRecordedCrew } from '../src/services/crewSearch';
 import { fetchSocialClubAccount } from '../src/services/socialClubCareer';
 import PlayerIdentification from './player/PlayerIdentification';
 import PlayerAvatarHistory from './player/PlayerAvatarHistory';
@@ -35,6 +36,8 @@ export default function PlayerBackgroundPanel({
   const [expandedAvatar, setExpandedAvatar] = useState(null);
   const [crewAttempt, setCrewAttempt] = useState(0);
   const [crewLookup, setCrewLookup] = useState({ status: 'idle', crew: null, error: '' });
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const [historyLookup, setHistoryLookup] = useState({ key: '', details: {}, loading: false, failed: false });
   const closeAvatar = React.useCallback(() => setExpandedAvatar(null), []);
   const resolvedRid = investigation?.rid || rid;
   const lookupName = investigation?.nombre && !investigation.nombre.startsWith('RID ')
@@ -76,10 +79,41 @@ export default function PlayerBackgroundPanel({
     reportInsights: investigation.reportInsights, reports: reports || [], currentAvatars: investigation.avatares || [],
     socialClubCrew: currentCrewLookup.crew,
   }) : null, [investigation, username, rid, reports, currentCrewLookup.crew]);
+  const historyKey = JSON.stringify({
+    identity: crewLookupKey,
+    crews: [...new Map((displayedProfile?.crewHistory || [])
+      .filter(crew => !crew.isCurrent).map(crew => [crew.url, { name: crew.name, url: crew.url }])).values()],
+  });
+  useEffect(() => {
+    if (variant !== 'dossier') return undefined;
+    const { crews } = JSON.parse(historyKey);
+    if (!crews.length) return undefined;
+    const controller = new AbortController();
+    setHistoryLookup({ key: historyKey, details: {}, loading: true, failed: false });
+    const load = async () => {
+      for (const crew of crews) {
+        try {
+          const detail = await findRecordedCrew({ crew, signal: controller.signal });
+          if (controller.signal.aborted) return;
+          if (detail) setHistoryLookup(current => current.key === historyKey
+            ? { ...current, details: { ...current.details, [crew.url]: detail } } : current);
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          console.error('[crews] No se pudieron consultar los detalles de una crew registrada.', error);
+          setHistoryLookup(current => current.key === historyKey ? { ...current, failed: true } : current);
+        }
+      }
+      if (!controller.signal.aborted) setHistoryLookup(current => current.key === historyKey ? { ...current, loading: false } : current);
+    };
+    load();
+    return () => controller.abort();
+  }, [historyKey, historyAttempt, variant]);
+
   const displayedName = normalizeName(investigation?.nombre || displayedProfile?.name);
   const otherNameEntries = useMemo(() => (displayedProfile?.nameHistory || [])
     .filter(entry => normalizeName(entry.name) !== displayedName), [displayedProfile, displayedName]);
-  const crewEntries = displayedProfile?.crewHistory || [];
+  const currentHistoryLookup = historyLookup.key === historyKey ? historyLookup : { details: {}, loading: false, failed: false };
+  const crewEntries = enrichRecordedCrews(displayedProfile?.crewHistory || [], currentHistoryLookup.details);
   const avatarHistory = investigation && (
     <PlayerAvatarHistory avatars={displayedProfile?.historicalAvatars || []} playerName={investigation.nombre} onOpen={setExpandedAvatar} />
   );
@@ -125,6 +159,7 @@ export default function PlayerBackgroundPanel({
           {variant === 'dossier' && <PlayerDossierFile investigation={investigation} username={username} rid={rid} isLoading={isLoading} error={error}
             names={otherNameEntries} crews={crewEntries} historicalAvatars={displayedProfile?.historicalAvatars || []}
             crewLookup={currentCrewLookup} onRetryCrew={() => setCrewAttempt(value => value + 1)}
+            historyLookup={currentHistoryLookup} onRetryHistory={() => setHistoryAttempt(value => value + 1)}
             onOpenAvatar={setExpandedAvatar} classification={classification} verification={verification} caseManagement={caseManagement} />}
 
           {variant !== 'dossier' && investigation && <div className="pbp-current">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mergePlayerProfile } from './playerProfile.js';
+import { enrichRecordedCrews, mergePlayerProfile } from './playerProfile.js';
 import { completeReportPlayerDraft, reportPlayerDraft } from './reportPlayerDraft.js';
 import { playerPath, readPlayerRoute } from './playerRoute.js';
 import { isRockstarPlayerAvatar } from './playerAvatars.js';
@@ -42,8 +42,28 @@ test('preserves verified Social Club crew details separately from name-only repo
   assert.equal(result.crewHistory[1].socialClub, undefined);
   assert.deepEqual(mergePlayerProfile({ socialClubCrew: { id: '../invalid', name: 'Crew' } }).crewHistory, []);
   assert.equal(mergePlayerProfile({ socialClubCrew: { id: '1', name: 'Crew', color: 'red' } }).crewHistory[0].socialClub.color, '');
+  assert.equal(mergePlayerProfile({ socialClubCrew: { id: '1', name: 'Crew', color: '#1D4033FF' } }).crewHistory[0].socialClub.color, '#1D4033FF');
   const details = { crewMotto: 'Un lema', memberCount: 281 };
   assert.equal(mergePlayerProfile({ socialClubCrew: { id: '1', name: 'Crew', details } }).crewHistory[0].socialClub.details, details);
+});
+
+test('enriches recorded crews without changing current status or report observations', () => {
+  const profile = mergePlayerProfile({
+    socialClubCrew: { id: '1', name: 'Active', tag: 'LIVE' },
+    reports: [{ id: 26, crews: [{ name: 'bonde_do_ku_pretaooo' }] }],
+  });
+  const history = profile.crewHistory[1];
+  const details = { memberCount: 906 };
+  const enriched = enrichRecordedCrews(profile.crewHistory, {
+    [history.url]: { id: '78212733', name: 'Bonde do KU Pretaooo', tag: 'AIXD', color: '#FA50A0', details },
+    [profile.crewHistory[0].url]: { id: '9', name: 'Wrong', tag: 'BAD' },
+  });
+  assert.equal(enriched[0], profile.crewHistory[0]);
+  assert.equal(enriched[1].name, 'Bonde do KU Pretaooo');
+  assert.deepEqual(enriched[1].socialClub, { id: '78212733', tag: 'AIXD', color: '#FA50A0', details });
+  assert.equal(enriched[1].isCurrent, undefined);
+  assert.equal(enriched[1].observations[0].reportId, 26);
+  assert.equal(history.name, 'bonde_do_ku_pretaooo');
 });
 
 const LEGACY_SC_AVATAR = 'https://prod.cloud.rockstargames.com/members/sc/6266/298932732/publish/gta5/mpchars/0.png';

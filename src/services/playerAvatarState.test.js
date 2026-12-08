@@ -53,7 +53,7 @@ test('late events for a replaced source cannot change the current slot', () => {
   }
 });
 
-test('unavailable and missing images show an empty slot', () => {
+test('unavailable and missing images do not remain visible as loading slots', () => {
   for (const avatar of [
     { index: 0, avatarUrl: 'https://example.com/unavailable.png', available: false },
     { index: 0 },
@@ -61,8 +61,14 @@ test('unavailable and missing images show an empty slot', () => {
     const initial = createPlayerAvatarSlots([avatar]);
     const failed = playerAvatarReducer(initial, { type: 'error', index: 0, src: initial[0].src });
     assert.equal(failed[0].failed, true);
-    assert.equal(visiblePlayerAvatarSlots(failed).length, 1);
+    assert.equal(visiblePlayerAvatarSlots(failed).length, 0);
   }
+});
+
+test('all failed portraits produce no visible slots for the default avatar', () => {
+  let slots = createPlayerAvatarSlots(avatars);
+  for (const slot of slots) slots = playerAvatarReducer(slots, { type: 'error', index: slot.index, src: slot.src });
+  assert.deepEqual(visiblePlayerAvatarSlots(slots), []);
 });
 
 test('rebuilding a different identity clears previous failures and restarts image loading', () => {

@@ -45,12 +45,14 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
     .map(entry => ({ ...entry, total: intel.signals.filter(item => item.platform === entry.platform).length }))
     .filter(entry => entry.total > 0) : [];
   const total = visibleSignals.length;
+  const hasMetrics = Boolean(metrics && METRICS.some(metric => Number.isFinite(metrics[metric.key])));
+  const insufficient = intel?.found && !hasMetrics && total === 0;
 
   return (
     <section className="player-intel" aria-labelledby="player-intel-title" aria-busy={state.status === 'loading'}>
       <header className="player-intel__header">
         <h4 id="player-intel-title">Señales de incongruencia</h4>
-        {intel?.found && <p className="player-intel__tally" aria-label="Señales por severidad">
+        {intel?.found && !insufficient && <p className="player-intel__tally" aria-label="Señales por severidad">
           {SEVERITIES.map(severity => {
             const amount = visibleSignals.filter(entry => entry.severity === severity).length;
             return <span key={severity} className={`player-intel__badge player-intel__badge--${severity}`} data-empty={amount === 0}>
@@ -73,7 +75,7 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
           })}
         </div>}
 
-        {metrics && <dl className="player-intel__metrics">
+        {hasMetrics && <dl className="player-intel__metrics">
           {METRICS.filter(metric => Number.isFinite(metrics[metric.key])).map(metric => {
             const severity = metric.signal && flagged.get(metric.signal);
             return <div key={metric.key} className={severity ? `player-intel__metric--${severity}` : undefined}>
@@ -83,9 +85,9 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
           })}
         </dl>}
 
-        {!metrics && <p className="player-intel__empty">Sin estadísticas disponibles de {platformLabel} para evaluar.</p>}
+        {!hasMetrics && <p className="player-intel__empty">Sin datos de {platformLabel} para evaluar.</p>}
         {total === 0
-          ? metrics && <p className="player-intel__empty">No se detectaron señales en {platformLabel} con los datos disponibles.</p>
+          ? hasMetrics && <p className="player-intel__empty">No se detectaron señales en {platformLabel} con los datos disponibles.</p>
           : <ul className="player-intel__signals">
             {visibleSignals.map(entry => <li key={`${entry.id}-${entry.platform || 'cuenta'}`} className={`player-intel__signal player-intel__signal--${entry.severity}`}>
               <div className="player-intel__signal-head">
@@ -101,10 +103,13 @@ export default function PlayerIntelSignals({ rid, platform, platformLabel }) {
         {otherPlatforms.length > 0 && <p className="player-intel__note">
           También hay señales en {otherPlatforms.map(entry => `${entry.label} (${entry.total})`).join(', ')}.
         </p>}
-        {intel.limitations?.length > 0 && <ul className="player-intel__limits">
-          {intel.limitations.map(text => <li key={text}>{publicDataText(text)}</li>)}
-        </ul>}
-        <p className="player-intel__note">Las métricas son informativas. Solo se señalan límites verificables; el dinero no se evalúa. Una incongruencia puede ser un error de la fuente, no prueba uso de mods. No encontrar señales tampoco descarta su uso.</p>
+        {intel.limitations?.length > 0 && (insufficient
+          ? <details className="player-intel__limitations">
+            <summary>Datos no disponibles ({intel.limitations.length})</summary>
+            <ul className="player-intel__limits">{intel.limitations.map(text => <li key={text}>{publicDataText(text)}</li>)}</ul>
+          </details>
+          : <ul className="player-intel__limits">{intel.limitations.map(text => <li key={text}>{publicDataText(text)}</li>)}</ul>)}
+        {!insufficient && <p className="player-intel__note">Las métricas son informativas. Solo se señalan límites verificables; el dinero no se evalúa. Una incongruencia puede ser un error de la fuente, no prueba uso de mods. No encontrar señales tampoco descarta su uso.</p>}
       </>}
     </section>
   );

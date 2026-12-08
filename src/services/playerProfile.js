@@ -2,6 +2,7 @@ import { buildCrewLink } from '../../shared/crewLink.js';
 
 const text = value => String(value ?? '').trim();
 const list = value => Array.isArray(value) ? value : [];
+const crewColor = value => /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value || '') ? value : '';
 const unix = value => {
   if (!value) return 0;
   if (Number.isFinite(Number(value))) return Number(value) > 1e12 ? Math.floor(Number(value) / 1000) : Number(value);
@@ -81,11 +82,11 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     ? buildCrewLink(socialClubCrew) : null;
   if (socialClubLink) {
     crewHistory.unshift({
-      ...socialClubLink, time: 0, source: current, observations: [], isActive: false,
+      ...socialClubLink, time: 0, source: current, observations: [], isActive: false, isCurrent: true,
       socialClub: {
         id: String(socialClubCrew.id),
         tag: text(socialClubCrew.tag),
-        color: /^#[0-9a-f]{6}$/i.test(socialClubCrew.color || '') ? socialClubCrew.color : '',
+        color: crewColor(socialClubCrew.color),
         details: socialClubCrew.details || null,
       },
     });
@@ -98,4 +99,15 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     crewHistory,
     historicalAvatars: [...avatars.values()].sort((a, b) => b.time - a.time),
   };
+}
+
+export function enrichRecordedCrews(crews, detailsByUrl) {
+  return crews.map(crew => {
+    const detail = !crew.isCurrent && detailsByUrl[crew.url];
+    if (!detail) return crew;
+    return {
+      ...crew, name: detail.name,
+      socialClub: { id: detail.id, tag: text(detail.tag), color: crewColor(detail.color), details: detail.details },
+    };
+  });
 }

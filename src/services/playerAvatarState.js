@@ -18,6 +18,5 @@ export function playerAvatarReducer(slots, action) {
 }
 
 export function visiblePlayerAvatarSlots(slots) {
-  const visible = slots.filter(slot => slot.src && !slot.failed);
-  return visible.length ? visible : slots.slice(0, 1);
+  return slots.filter(slot => slot.src && !slot.failed);
 }
