@@ -43,7 +43,7 @@ export function registerCasesRoutes(app, { rootDir, rateLimits, requireBodyObjec
   const write = (req, res, values) => {
     try {
       const result = manageCase({ rootDir, id: req.params.caseId, user: getSessionUser(req), ...values });
-      return res.status(result ? (values.text !== undefined ? 201 : 200) : 404)
+      return res.status(result ? 201 : 404)
         .json(result ? { ok: true, ...result } : { ok: false, error: 'case_not_found' });
     } catch {
       return res.status(503).json({ ok: false, error: 'case_storage_unavailable' });
@@ -54,12 +54,6 @@ export function registerCasesRoutes(app, { rootDir, rateLimits, requireBodyObjec
     if (!text || text.length > 10000) return res.status(400).json({ ok: false, error: 'invalid_note_text' });
     return write(req, res, { text });
   });
-  app.patch('/api/cases/:caseId/status', rateLimits.general, staffAccess, requireBodyObject, (req, res) => {
-    const status = req.body.status;
-    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
-    if (!['open', 'investigating', 'closed'].includes(status) || !reason || reason.length > 2000) {
-      return res.status(400).json({ ok: false, error: 'invalid_case_status_or_reason' });
-    }
-    return write(req, res, { status, reason });
-  });
+  app.patch('/api/cases/:caseId/status', rateLimits.general, staffAccess, (_req, res) =>
+    res.status(410).json({ ok: false, error: 'El estado del caso ya no está disponible.' }));
 }

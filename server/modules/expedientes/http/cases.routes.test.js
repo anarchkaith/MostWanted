@@ -47,7 +47,8 @@ try {
   assert.equal(readExpedientes(rootDir).length, 0);
   const first = await readCase({ rootDir, source, nickname: 'Player', rid: '123' });
   const id = first.payload.case.id;
-  assert.equal(first.payload.case.status, 'open', 'new cases start open');
+  assert.equal(Object.hasOwn(first.payload.case, 'status'), false);
+  assert.equal(Object.hasOwn(readExpedientes(rootDir)[0], 'status'), false, 'new cases do not create a status');
   const byName = await readCase({ rootDir, source, nickname: 'Player' });
   assert.equal(byName.payload.case.id, id, 'name with single RID resolves existing identity');
   const homonyms = await readCase({ rootDir, source: async () => [
@@ -61,19 +62,23 @@ try {
   assert.equal(ambiguousPlayer.payload.case, null);
   assert.equal((await readCase({ rootDir, source, id })).payload.case.id, id);
   manageCase({ rootDir, id, user: { id: 'STAFF_PRIVATE', username: 'Staff' }, text: 'STAFF_NOTE_PRIVATE' });
-  manageCase({ rootDir, id, user: { id: 'STAFF_PRIVATE' }, status: 'closed', reason: 'STAFF_REASON_PRIVATE' });
   updateExpedientes(rootDir, (items) => {
+    items[0].status = 'closed';
+    items[0].history.push({ type: 'status_changed', to: 'closed', reason: 'STAFF_REASON_PRIVATE' });
     items[0].notes = ['LEGACY_PRIVATE'];
     items[0].reports = [{ metadata: { notes: 'LEGACY_META_PRIVATE' }, reporter: { id: 'LEGACY_ID_PRIVATE', name: 'PRIVATE_REPORTER' } }];
     items[0].votes = { legit: 1000, not_legit: 0, entries: [] };
   });
   reports = [report(1), report(2, 'media', 5)];
   const refreshed = await readCase({ rootDir, source, id });
-  assert.equal(refreshed.payload.case.status, 'closed');
+  assert.equal(Object.hasOwn(refreshed.payload.case, 'status'), false);
   assert.equal(Object.hasOwn(refreshed.payload.case, 'priority'), false, 'Retire severity-derived priority without inventing a replacement');
   assert.equal(JSON.stringify(refreshed).includes('PRIVATE'), false);
   assert.equal(JSON.stringify(publicLegacyExpediente(readExpedientes(rootDir)[0])).includes('PRIVATE'), false);
-  assert.equal(readExpedientes(rootDir)[0].history.at(-1).type, 'new_reports_on_closed_case');
+  assert.equal(readExpedientes(rootDir)[0].status, 'closed', 'historical status is preserved without being applied');
+  assert.equal(readExpedientes(rootDir)[0].history.at(-1).type, 'status_changed', 'new reports do not generate closure events');
+  assert.equal(Object.hasOwn(publicLegacyExpediente(readExpedientes(rootDir)[0]), 'status'), false);
+  assert.equal(Object.hasOwn(staffCase({ rootDir, id }), 'closedCaseNewReports'), false);
   unavailable = true;
   updateExpedientes(rootDir, (items) => {
     items[0].caseSnapshot.reports[0].reporter = { name: 'PRIVATE_OLD_SNAPSHOT' };
@@ -141,28 +146,20 @@ try {
   assert.equal((await fetch(legacyUrl, { method: 'POST', headers,
     body: JSON.stringify({ player: { nickname: 'Player', rid: '123' }, notes: 'denied legacy note' }) })).status, 403);
   role = true;
-  assert.equal((await fetch(`${base}/status`, { method: 'PATCH', headers, body: '{"status":"closed","reason":""}' })).status, 400);
-  assert.equal((await fetch(`${base}/status`, { method: 'PATCH', headers,
-    body: '{"status":"unknown","reason":"invalid"}' })).status, 400);
+  const beforeStatusRequest = fs.readFileSync(path.join(rootDir, 'data', 'expedientes.json'), 'utf8');
   const changedStatus = await fetch(`${base}/status`, { method: 'PATCH', headers,
     body: '{"status":"investigating","reason":"STAFF_REASON_PRIVATE"}' });
-  assert.equal(changedStatus.status, 200);
-  assert.equal((await changedStatus.json()).case.status, 'investigating');
-  assert.equal((await (await fetch(base, { headers })).json()).case.status, 'investigating', 'manual status survives subsequent authenticated reads');
-  const statusEvent = staffCase({ rootDir, id }).history.at(-1);
-  assert.equal(statusEvent.from, 'closed');
-  assert.equal(statusEvent.to, 'investigating');
-  assert.equal(statusEvent.author.id, 'STAFF_PRIVATE');
-  assert.equal(statusEvent.reason, 'STAFF_REASON_PRIVATE');
+  assert.equal(changedStatus.status, 410);
+  assert.equal((await changedStatus.json()).ok, false);
+  assert.equal(fs.readFileSync(path.join(rootDir, 'data', 'expedientes.json'), 'utf8'), beforeStatusRequest, 'retired status endpoint cannot modify storage');
   assert.equal((await fetch(`${base}/notes`, { method: 'POST', headers, body: '{"text":""}' })).status, 400);
   const results = await Promise.all(Array.from({ length: 30 }, (_, i) => fetch(
-    `${base}/${i % 2 ? 'notes' : 'status'}`, { method: i % 2 ? 'POST' : 'PATCH', headers,
-      body: JSON.stringify(i % 2 ? { text: `concurrent-${i}`, author: { id: 'FORGED' } }
-        : { status: i % 4 ? 'investigating' : 'open', reason: `reason-${i}` }) })));
+    `${base}/notes`, { method: 'POST', headers,
+      body: JSON.stringify({ text: `concurrent-${i}`, author: { id: 'FORGED' } }) })));
   assert.ok(results.every((result) => result.ok));
   const stored = readExpedientes(rootDir)[0];
-  assert.equal(stored.staffNotes.length, 16);
-  assert.equal(stored.history.filter((entry) => entry.type === 'status_changed').length, 17);
+  assert.equal(stored.staffNotes.length, 31);
+  assert.equal(stored.history.filter((entry) => entry.type === 'status_changed').length, 1);
   assert.ok(stored.staffNotes.every((note) => note.author.id === 'STAFF_PRIVATE'));
   assert.equal(JSON.stringify(await (await fetch(base, { headers })).json()).includes('PRIVATE'), false);
   assert.equal((await readCase({ rootDir, source, id })).payload.case.id, id);
@@ -178,7 +175,7 @@ try {
     child.on('error', reject);
     child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(errors)));
   })));
-  assert.equal(readExpedientes(rootDir)[0].staffNotes.length, 46, 'separate processes preserve every note');
+  assert.equal(readExpedientes(rootDir)[0].staffNotes.length, 61, 'separate processes preserve every note');
   assert.equal(readExpedientes(rootDir)[0].votes.legit, 1000, 'Legacy votes remain preserved internally');
   const legacyWrite = await fetch(legacyUrl, { method: 'POST', headers,
     body: JSON.stringify({ player: { nickname: 'Player', rid: '123' }, notes: 'AUTHORIZED_NOTE_PRIVATE' }) });
@@ -264,13 +261,9 @@ try {
     };
   });
   const beforeStaffRead = fs.readFileSync(path.join(migrationRoot, 'data', 'expedientes.json'), 'utf8');
-  assert.deepEqual(staffCase({ rootDir: migrationRoot, id: 'exp-legacy' }).closedCaseNewReports, {
-    count: 1, reportIds: [3], closedAt: '2026-10-03T12:00:00.000Z',
-  });
+  assert.equal(Object.hasOwn(staffCase({ rootDir: migrationRoot, id: 'exp-legacy' }), 'closedCaseNewReports'), false);
   assert.equal(fs.readFileSync(path.join(migrationRoot, 'data', 'expedientes.json'), 'utf8'), beforeStaffRead,
-    'closed case warning is read-only and never reopens the case');
-  updateExpedientes(migrationRoot, (items) => { items[0].status = 'investigating'; });
-  assert.deepEqual(staffCase({ rootDir: migrationRoot, id: 'exp-legacy' }).closedCaseNewReports.reportIds, []);
+    'reading staff data preserves historical state and history');
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));
   fs.rmSync(rootDir, { recursive: true, force: true });

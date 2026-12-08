@@ -2,7 +2,6 @@ import { resolvePlayerRid } from '../../shared/playerIdentity.js';
 import { publicSearchFields, searchFieldMatches } from './playerSearch.js';
 import { TIPOS_ETIQUETAS } from '../../components/tiposEtiquetas.js';
 
-export const CASE_STATUSES = { open: 'Abierto', investigating: 'En investigación', closed: 'Cerrado' };
 export const VALIDATION_LABELS = { pendiente: 'Pendiente', investigando: 'En investigación', verificado: 'Verificado', rechazado: 'Rechazado' };
 export const CATEGORY_LABELS = { modder: 'MODDER', griffer: 'GRIFFER', ardido: 'ARDIDO' };
 

@@ -137,7 +137,6 @@ export function publicLegacyExpediente(expediente) {
       crews: toArray(expediente.player?.crews), aliases: toArray(expediente.player?.aliases),
     },
     createdAt: expediente.createdAt, updatedAt: expediente.updatedAt,
-    ...(expediente.status ? { status: expediente.status } : {}),
     votes: {
       legit: expediente.votes?.legit || 0, not_legit: expediente.votes?.not_legit || 0,
       entries: toArray(expediente.votes?.entries).map((entry) => ({

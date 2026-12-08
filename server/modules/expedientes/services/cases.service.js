@@ -15,7 +15,6 @@ export function publicCase(item, reports = item.caseSnapshot?.reports || []) {
   return {
     id: item.expedienteId,
     player: { nickname: item.player.nickname, rid: item.player.rid || null },
-    status: ['open', 'investigating', 'closed'].includes(item.status) ? item.status : 'open',
     createdAt: item.createdAt, updatedAt: item.updatedAt,
     reportIds: reports.map((report) => report.id),
     classification: publicClassification(item, reports),
@@ -63,20 +62,12 @@ export async function readCase({ rootDir, source, generateCaseSummary, publishCa
         current = { expedienteId: `case-${crypto.randomUUID()}`,
           playerKey: rid ? `rid:${rid}` : `name:${normalizeName(nickname)}`,
           player: { nickname: nickname || reports.find((report) => report.nickname)?.nickname || '', rid: rid || null },
-          status: 'open', notes: [], staffNotes: [], history: [], reports: [],
+          notes: [], staffNotes: [], history: [], reports: [],
           votes: { legit: 0, not_legit: 0, entries: [] }, createdAt: now, updatedAt: now };
         items.push(current);
       }
       const changed = JSON.stringify(current.caseSnapshot?.reports) !== JSON.stringify(reports);
       if (changed) {
-        if (current.status === 'closed') {
-          const oldIds = new Set((current.caseSnapshot?.reports || []).map((report) => String(report.id)));
-          const newIds = reports.filter((report) => !oldIds.has(String(report.id))).map((report) => report.id);
-          if (newIds.length) {
-            current.history = [...(current.history || []), { id: crypto.randomUUID(), type: 'new_reports_on_closed_case',
-              reportIds: newIds, createdAt: now }];
-          }
-        }
         current.updatedAt = now;
       }
       current.caseSnapshot = { reports, fetchedAt: sourceInfo.fetchedAt };
@@ -107,41 +98,24 @@ export function staffCase({ rootDir, id }) {
   return staffCaseFromItem(item);
 }
 
-export function manageCase({ rootDir, id, user, text, status, reason }) {
+export function manageCase({ rootDir, id, user, text }) {
+  if (typeof text !== 'string' || !text.trim()) throw new Error('invalid_note_text');
   return updateExpedientes(rootDir, (items) => {
     const item = findCase(items, { id });
     if (!item) return null;
     const createdAt = new Date().toISOString();
     const author = { id: String(user.id), name: String(user.globalName || user.username || user.id) };
-    if (text !== undefined) {
-      const note = { id: crypto.randomUUID(), text, author, createdAt };
-      item.staffNotes = [...(item.staffNotes || []), note];
-      item.history = [...(item.history || []), { id: crypto.randomUUID(), type: 'note_added', noteId: note.id, author, createdAt }];
-    } else {
-      item.history = [...(item.history || []), { id: crypto.randomUUID(), type: 'status_changed',
-        from: item.status || 'open', to: status, reason, author, createdAt }];
-      item.status = status;
-    }
+    const note = { id: crypto.randomUUID(), text, author, createdAt };
+    item.staffNotes = [...(item.staffNotes || []), note];
+    item.history = [...(item.history || []), { id: crypto.randomUUID(), type: 'note_added', noteId: note.id, author, createdAt }];
     item.updatedAt = createdAt;
     return { case: publicCase(item), ...staffCaseFromItem(item) };
   });
 }
 
 function staffCaseFromItem(item) {
-  const closure = item.status === 'closed'
-    ? [...(item.history || [])].reverse().find((event) => event.type === 'status_changed' && event.to === 'closed')
-    : null;
-  const closedTime = Date.parse(closure?.createdAt);
-  const reportIds = Number.isFinite(closedTime)
-    ? (item.caseSnapshot?.reports || [])
-      .filter((report) => Date.parse(report.createdAt) > closedTime)
-      .map((report) => report.id)
-    : [];
   return {
-    notes: item.staffNotes || [], history: item.history || [], legacyNotes: item.notes || [],
+    notes: item.staffNotes || [], legacyNotes: item.notes || [],
     capabilities: { manageCases: true },
-    closedCaseNewReports: {
-      count: reportIds.length, reportIds, closedAt: closure?.createdAt || null,
-    },
   };
 }

@@ -13,7 +13,7 @@ import Skeleton from '../ui/Skeleton';
 import usePlayerCase from '../../src/hooks/usePlayerCase';
 import { PlayerCaseClassification, PlayerCommunityVerification } from '../player/PlayerCaseAssessment';
 import PlayerCaseReports from '../player/PlayerCaseReports';
-import { CASE_STATUSES, summarizeVotes, formatCaseDate } from '../../src/services/casePresentation';
+import { summarizeVotes, formatCaseDate } from '../../src/services/casePresentation';
 import { mergePlayerProfile } from '../../src/services/playerProfile';
 import { playerPath, readPlayerRoute } from '../../src/services/playerRoute';
 import { resolvePlayerRid } from '../../shared/playerIdentity';
@@ -59,10 +59,6 @@ export default function InvestigationDesk({ initialPlayer, onPlayerResolved, rep
   const verification = player && (loading || votes.total > 0) && <PlayerCommunityVerification votes={votes} loading={loading} />;
   const caseManagement = player && (
     <div className="pbp-identity-actions">
-      {loading ? <Skeleton label="Cargando estado del caso…" rows={2} /> : dossier && <div className="case-management__status">
-        <h3>Estado del caso</h3>
-        <p className="case-status" data-status={dossier.status}>{CASE_STATUSES[dossier.status] || dossier.status}</p>
-      </div>}
       <button type="button" className="cyber-button-small mw-cyber-button" onClick={() => {
         const target = foundPlayer || player;
         const investigation = target.investigation;
@@ -118,7 +114,7 @@ export default function InvestigationDesk({ initialPlayer, onPlayerResolved, rep
               verification={verification}
             />
             {player.rid && <PlayerResearchControl key={player.rid} rid={player.rid} />}
-            {canManageCases && dossier && !loading && !error && <CaseStaffPanel key={dossier.id} caseId={dossier.id} currentStatus={dossier.status} onChanged={refresh} />}
+            {canManageCases && dossier && !loading && !error && <CaseStaffPanel key={dossier.id} caseId={dossier.id} onChanged={refresh} />}
           </>}
         </section>
         <PlayerCaseReports reports={linkedReports} payload={payload} player={player} caseId={caseId}

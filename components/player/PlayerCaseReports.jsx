@@ -3,10 +3,63 @@ import CyberButtonLabel from '../ui/CyberButtonLabel';
 import CyberSelect from '../ui/CyberSelect';
 import Skeleton from '../ui/Skeleton';
 import SpecialTextContent from '../ui/SpecialTextContent';
+import PlayerAvatarImage from '../PlayerAvatarImage';
 import { VALIDATION_LABELS, CATEGORY_LABELS, filterCaseReports, reportCategories, formatCaseDate, severityClassName } from '../../src/services/casePresentation';
+import { reportEvidence } from '../../src/services/reportEvidence';
+import { isRockstarPlayerAvatar } from '../../src/services/playerAvatars';
 
 const EMPTY_FILTERS = { category: '', validation: '', from: '', to: '', query: '' };
 const PAGE_SIZE = 10;
+
+function ReportPreview({ report, nameOnly, onOpenReport }) {
+  const [failedAvatars, setFailedAvatars] = useState([]);
+  const avatars = reportEvidence({ evidence: [...new Set([report.avatar1, report.avatar2].filter(Boolean))] })
+    .filter(avatar => avatar.src && !failedAvatars.includes(avatar.src));
+  const categories = reportCategories(report);
+  const evidenceCount = reportEvidence(report).length;
+  const prefix = `case-report-${report.id}`;
+  const description = [`${prefix}-categories`, report.motivo && `${prefix}-reason`, `${prefix}-facts`,
+    nameOnly && `${prefix}-association`, `${prefix}-votes`].filter(Boolean).join(' ');
+  return <article className="case-report-card">
+    <button type="button" className="case-report-card__button" onClick={() => onOpenReport(report)}
+      aria-label={`Ver detalles del reporte ${report.id} de ${report.usuario}`} aria-describedby={description}>
+      <span className="case-report-card__banner">MostWanted</span>
+      <span className="case-report-card__identity">
+        <span className="case-report-card__subject">
+          <span className="case-report-card__number">Reporte #{report.id}</span>
+          <strong className="case-report-card__name notranslate" translate="no">{report.usuario}</strong>
+        </span>
+        {avatars.length > 0 && <span className="case-report-card__avatars" aria-hidden="true">
+          {avatars.map(avatar => <span className="case-report-card__avatar" key={avatar.src}>
+            <PlayerAvatarImage src={avatar.src} alt="" loading="lazy" normalizeAlpha={isRockstarPlayerAvatar(avatar.src)}
+              onError={() => setFailedAvatars(current => [...current, avatar.src])} />
+          </span>)}
+        </span>}
+      </span>
+      <span id={`${prefix}-categories`} className="case-report-card__categories">
+        <span>Infracciones reportadas</span>
+        <span className="case-tags">{categories.length
+          ? categories.map(category => <span key={category} className={`case-badge ${severityClassName(category)}`}>
+            {CATEGORY_LABELS[category] || String(category).toUpperCase()}
+          </span>) : <span>Sin datos</span>}</span>
+      </span>
+      {report.motivo && <span id={`${prefix}-reason`} className="case-report-card__reason">
+        <span>Motivo reportado · extracto</span>
+        <span>{report.motivo}</span>
+      </span>}
+      <span id={`${prefix}-facts`} className="case-report-card__facts">
+        <span>{formatCaseDate(report.fecha)}</span>
+        <span>{VALIDATION_LABELS[report.validacion] || report.validacion || 'Sin datos'}</span>
+        {evidenceCount > 0 && <span>{evidenceCount} {evidenceCount === 1 ? 'evidencia' : 'evidencias'}</span>}
+      </span>
+      {nameOnly && <span id={`${prefix}-association`} className="case-report-card__association">Asociación solo por nombre</span>}
+      <span className="case-report-card__footer">
+        <span id={`${prefix}-votes`}>{Number(report.votos?.up) || 0} a favor · {Number(report.votos?.down) || 0} en contra</span>
+        <strong>Ver reporte <span aria-hidden="true">→</span></strong>
+      </span>
+    </button>
+  </article>;
+}
 
 export default function PlayerCaseReports({ reports, payload, player, caseId, loading, onOpenReport }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -33,23 +86,10 @@ export default function PlayerCaseReports({ reports, payload, player, caseId, lo
       <button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary" onClick={() => { setFilters(EMPTY_FILTERS); setPage(1); }}><CyberButtonLabel>Limpiar filtros</CyberButtonLabel></button>
     </div>}
     {!loading && reports.length > 0 && !filtered.length && <p className="desk-empty">No hay reportes que coincidan con estos filtros.</p>}
-    {shownReports.length > 0 && <table className="cyber-table cyber-style-2 case-table">
-      <caption className="sr-only">Reportes del jugador. Usa Ver reporte para consultar las evidencias y votar.</caption>
-      <thead><tr>
-        <th scope="col">Fecha / reporte</th><th scope="col">Infracción</th><th scope="col">Validación</th>
-        <th scope="col">Detalle</th>
-      </tr></thead>
-      <tbody>{shownReports.map(report => <tr key={report.id}>
-        <td data-label="Fecha"><span className="case-report-reference"><time>{formatCaseDate(report.fecha)}</time><small>#{report.id}</small></span>
-          {payload?.nameOnlyReportIds?.some(id => String(id) === String(report.id)) && <small>Asociación solo por nombre</small>}
-        </td>
-        <td data-label="Infracción">{reportCategories(report).length
-          ? <span className="case-tags">{reportCategories(report).map(category => <span key={category} className={`case-badge ${severityClassName(category)}`}>{CATEGORY_LABELS[category] || String(category).toUpperCase()}</span>)}</span>
-          : 'Sin datos'}</td>
-        <td data-label="Validación"><span className="case-badge">{VALIDATION_LABELS[report.validacion] || report.validacion || 'Sin datos'}</span></td>
-        <td><button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary mw-cyber-button--compact" onClick={() => onOpenReport(report)} aria-label={`Ver detalles del reporte ${report.id}`}><CyberButtonLabel>Ver reporte</CyberButtonLabel></button></td>
-      </tr>)}</tbody>
-    </table>}
+    {shownReports.length > 0 && <div className="case-report-grid" aria-label="Reportes del jugador">
+      {shownReports.map(report => <ReportPreview key={report.id} report={report} onOpenReport={onOpenReport}
+        nameOnly={payload?.nameOnlyReportIds?.some(id => String(id) === String(report.id))} />)}
+    </div>}
     {filtered.length > PAGE_SIZE && <nav className="case-pagination" aria-label="Páginas de reportes"><button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary" disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}><CyberButtonLabel>Anterior</CyberButtonLabel></button><span>{visiblePage} / {Math.ceil(filtered.length / PAGE_SIZE)}</span><button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary" disabled={visiblePage * PAGE_SIZE >= filtered.length} onClick={() => setPage(visiblePage + 1)}><CyberButtonLabel>Siguiente</CyberButtonLabel></button></nav>}
   </section></SpecialTextContent>;
 }

@@ -951,13 +951,6 @@ table.cyber-table:is(.case-table, .mw-cyber-table)::after { caption-side: bottom
 .case-report-count { margin: 0; color: var(--color-text-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .case-section h3 { border-left: 3px solid var(--color-red-alert); padding-left: 12px; }
 .case-management { background: #141414; display: grid; gap: 20px; align-content: start; }
-.case-management__status { display: grid; gap: 12px; min-width: 0; }
-.case-management__status h3 { margin: 0; font: 0.75rem/1.5 var(--font-mono); color: var(--color-text-muted); text-transform: uppercase; }
-.case-management__status .case-status { margin: 0; padding: 6px 12px; border: 1px solid var(--surface-border); font: 0.9375rem/1.5 var(--font-stencil); overflow-wrap: anywhere; }
-.case-status[data-status='open'] { color: var(--color-cream); border-left: 3px solid var(--color-red-alert); }
-.case-status[data-status='investigating'] { color: var(--color-warning); border-left: 3px solid currentColor; }
-.case-status[data-status='closed'] { color: var(--color-text-muted); border-left: 3px solid currentColor; }
-.case-management__status > h3 { margin: 0 0 6px; font: 0.6875rem/1.5 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-text-muted); }
 .case-management > .workspace-eyebrow { margin-top: 0; margin-bottom: 12px; }
 .case-management h3 { border-left: 0; padding-left: 0; }
 .case-management > .mw-cyber-button { --button-font-size: 0.875rem; --button-padding-h: 1rem; letter-spacing: 1px; }
@@ -1068,7 +1061,6 @@ table.case-table th { color: var(--color-text-muted); font: 0.6875rem/1.4 var(--
 .player-background-panel--dossier .pbp-current__info:empty { display: none; }
 .player-background-panel--dossier .pbp-identity-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--surface-border); }
 .player-background-panel--dossier .pbp-identity-actions > .mw-cyber-button { margin-left: auto; --button-font-size: 0.75rem; --button-padding-h: 1rem; }
-.player-background-panel--dossier .pbp-identity-actions .case-management__status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .player-background-panel--dossier .case-section h3 { border-left: 0; padding-left: 0; font-size: 1rem; }
 .player-background-panel--dossier .case-classification { border-top: 2px solid var(--color-red-alert); background: linear-gradient(135deg, #ff333308, transparent 65%), #101010; }
 .player-background-panel--dossier .case-classification > h3 { padding-bottom: 16px; border-bottom: 1px solid var(--surface-border); font-size: 1.125rem; }

@@ -424,6 +424,155 @@
   overflow-wrap: anywhere;
 }
 
+.case-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 14px;
+  padding: 20px;
+}
+
+.case-report-card {
+  min-width: 0;
+}
+
+.case-report-card__button {
+  --report-accent: #ffa449;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid #485052;
+  background-color: #080a0c;
+  background-image: radial-gradient(#20282b 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+  color: var(--color-cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.case-report-card__button:hover,
+.case-report-card__button:focus-visible {
+  border-color: var(--report-accent);
+}
+
+.case-report-card__button:focus-visible {
+  outline: 2px solid var(--report-accent);
+  outline-offset: 3px;
+}
+
+.case-report-card__banner {
+  align-self: flex-start;
+  min-width: 10rem;
+  padding: 6px 24px 6px 10px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  background: var(--report-accent);
+  color: #080a0c;
+  font: 700 0.75rem/1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.case-report-card__identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.case-report-card__subject {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.case-report-card__number,
+.case-report-card__categories > span:first-child,
+.case-report-card__reason > span:first-child {
+  color: #b6c3cc;
+  font: 0.68rem/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.case-report-card__name {
+  font: 700 clamp(1.1rem, 2vw, 1.45rem)/1.15 var(--font-typewriter);
+  overflow-wrap: anywhere;
+}
+
+.case-report-card__avatars {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.case-report-card__avatar {
+  display: block;
+  width: clamp(48px, 5vw, 68px);
+  aspect-ratio: 1;
+  border: 1px solid #725133;
+  background: #101316;
+}
+
+.case-report-card__avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.case-report-card__categories,
+.case-report-card__reason {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.case-report-card__reason > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.case-report-card__facts,
+.case-report-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.78rem;
+  color: #b6c3cc;
+}
+
+.case-report-card__association {
+  color: var(--color-warning);
+  font-size: 0.75rem;
+}
+
+.case-report-card__footer {
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #343c3e;
+}
+
+.case-report-card__footer strong {
+  color: var(--report-accent);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .case-report-grid { padding: 16px; }
+}
+
 @media (min-width: 900px) {
   .dz-identity__body {
     grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
