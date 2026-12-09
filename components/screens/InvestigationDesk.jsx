@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { unwrapMarkdownFence } from '../markdownUtils';
 import PlayerBackgroundPanel from '../PlayerBackgroundPanel';
-import PlayerResearchControl from '../player/PlayerResearchControl';
+import PlayerDossierActions from '../player/PlayerDossierActions';
 import CaseStaffPanel from '../CaseStaffPanel';
 import CyberButtonLabel from '../ui/CyberButtonLabel';
 import ErrorAlert from '../ui/ErrorAlert';
@@ -12,7 +12,6 @@ import SpecialTextContent from '../ui/SpecialTextContent';
 import Skeleton from '../ui/Skeleton';
 import usePlayerCase from '../../src/hooks/usePlayerCase';
 import { PlayerCaseClassification, PlayerCommunityVerification } from '../player/PlayerCaseAssessment';
-import PlayerCaseReports from '../player/PlayerCaseReports';
 import { summarizeVotes, formatCaseDate } from '../../src/services/casePresentation';
 import { mergePlayerProfile } from '../../src/services/playerProfile';
 import { playerPath, readPlayerRoute } from '../../src/services/playerRoute';
@@ -58,8 +57,7 @@ export default function InvestigationDesk({ initialPlayer, onPlayerResolved, rep
       waiting={summaryPending} summaryError={summaryError} onRetry={refresh} />;
   const verification = player && (loading || votes.total > 0) && <PlayerCommunityVerification votes={votes} loading={loading} />;
   const caseManagement = player && (
-    <div className="pbp-identity-actions">
-      <button type="button" className="cyber-button-small mw-cyber-button" onClick={() => {
+      <button type="button" className="dz-actions__primary cyber-button-small mw-cyber-button" onClick={() => {
         const target = foundPlayer || player;
         const investigation = target.investigation;
         onStartReport({
@@ -76,7 +74,6 @@ export default function InvestigationDesk({ initialPlayer, onPlayerResolved, rep
           } : {}),
         });
       }}><CyberButtonLabel>Registrar reporte</CyberButtonLabel></button>
-    </div>
   );
 
   return (
@@ -109,16 +106,14 @@ export default function InvestigationDesk({ initialPlayer, onPlayerResolved, rep
               variant="dossier"
               canEditPlayers={canEditPlayers}
               onInvestigationChange={onInvestigationChange}
-              caseManagement={caseManagement}
               classification={classification}
               verification={verification}
+              actions={<PlayerDossierActions caseManagement={caseManagement} reports={linkedReports} payload={payload}
+                player={player} caseId={caseId} loading={loading} onOpenReport={onOpenReport} rid={player.rid} />}
             />
-            {player.rid && <PlayerResearchControl key={player.rid} rid={player.rid} />}
             {canManageCases && dossier && !loading && !error && <CaseStaffPanel key={dossier.id} caseId={dossier.id} onChanged={refresh} />}
           </>}
         </section>
-        <PlayerCaseReports reports={linkedReports} payload={payload} player={player} caseId={caseId}
-          loading={loading} onOpenReport={onOpenReport} />
       </div>
     </main>
   );

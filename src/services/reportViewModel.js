@@ -11,7 +11,7 @@ export function mapCategoriaLegacy(categorias = [], categoriaActual = '') {
 
 function mapCategoriaFromWordpressType(categories = []) {
   const first = Array.isArray(categories) && categories.length ? String(categories[0]).toUpperCase() : '';
-  return mapCategoriaLegacy([first]);
+  return first ? mapCategoriaLegacy([first]) : '';
 }
 
 export function normalizeComentariosFromCommunityVerification(communityVerification = {}) {

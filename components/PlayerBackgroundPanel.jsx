@@ -23,7 +23,7 @@ export default function PlayerBackgroundPanel({
   initialInvestigation = null,
   reports = null,
   onInvestigatingChange = null,
-  caseManagement = null,
+  actions = null,
   classification = null,
   verification = null,
   canEditPlayers = false,
@@ -156,7 +156,7 @@ export default function PlayerBackgroundPanel({
             names={otherNameEntries} crews={crewEntries}
             crewLookup={currentCrewLookup} onRetryCrew={() => setCrewAttempt(value => value + 1)}
             historyLookup={currentHistoryLookup} onRetryHistory={() => setHistoryAttempt(value => value + 1)}
-            onOpenAvatar={setExpandedAvatar} classification={classification} verification={verification} caseManagement={caseManagement} />}
+            onOpenAvatar={setExpandedAvatar} classification={classification} verification={verification} actions={actions} />}
 
           {variant !== 'dossier' && investigation && <div className="pbp-current">
             <PlayerIdentification investigation={investigation} username={username} rid={rid}

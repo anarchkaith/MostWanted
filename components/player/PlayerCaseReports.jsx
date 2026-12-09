@@ -12,15 +12,18 @@ import { buildCrewLink } from '../../shared/crewLink';
 const EMPTY_FILTERS = { category: '', validation: '', from: '', to: '', query: '' };
 const PAGE_SIZE = 10;
 
-function ReportPreview({ report, nameOnly, onOpenReport }) {
+export function ReportPreview({ report, nameOnly, onOpenReport }) {
   const [failedAvatars, setFailedAvatars] = useState([]);
   const avatars = reportEvidence({ evidence: [...new Set([report.avatar1, report.avatar2].filter(Boolean))] })
     .filter(avatar => avatar.src && !failedAvatars.includes(avatar.src));
   const categories = reportCategories(report);
   const crews = (Array.isArray(report.crews) ? report.crews : []).map(buildCrewLink).filter(Boolean);
   const evidenceCount = reportEvidence(report).length;
+  const date = formatCaseDate(report.fecha);
+  const validation = VALIDATION_LABELS[report.validacion] || report.validacion;
   const prefix = `case-report-${report.id}`;
-  const description = [crews.length && `${prefix}-crews`, `${prefix}-categories`, `${prefix}-facts`,
+  const description = [crews.length && `${prefix}-crews`, categories.length && `${prefix}-categories`,
+    (date !== 'Fecha desconocida' || validation || evidenceCount > 0) && `${prefix}-facts`,
     nameOnly && `${prefix}-association`, `${prefix}-votes`].filter(Boolean).join(' ');
   return <article className="case-report-card">
     <button type="button" className="case-report-card__button" onClick={() => onOpenReport(report)}
@@ -41,18 +44,17 @@ function ReportPreview({ report, nameOnly, onOpenReport }) {
           </span>)}
         </span>}
       </span>
-      <span id={`${prefix}-categories`} className="case-report-card__categories">
+      {categories.length > 0 && <span id={`${prefix}-categories`} className="case-report-card__categories">
         <span>Infracciones reportadas</span>
-        <span className="case-tags">{categories.length
-          ? categories.map(category => <span key={category} className={`case-badge ${severityClassName(category)}`}>
+        <span className="case-tags">{categories.map(category => <span key={category} className={`case-badge ${severityClassName(category)}`}>
             {CATEGORY_LABELS[category] || String(category).toUpperCase()}
-          </span>) : <span>Sin datos</span>}</span>
-      </span>
-      <span id={`${prefix}-facts`} className="case-report-card__facts">
-        <span>{formatCaseDate(report.fecha)}</span>
-        <span>{VALIDATION_LABELS[report.validacion] || report.validacion || 'Sin datos'}</span>
+          </span>)}</span>
+      </span>}
+      {(date !== 'Fecha desconocida' || validation || evidenceCount > 0) && <span id={`${prefix}-facts`} className="case-report-card__facts">
+        {date !== 'Fecha desconocida' && <span>{date}</span>}
+        {validation && <span>{validation}</span>}
         {evidenceCount > 0 && <span>{evidenceCount} {evidenceCount === 1 ? 'evidencia' : 'evidencias'}</span>}
-      </span>
+      </span>}
       {nameOnly && <span id={`${prefix}-association`} className="case-report-card__association">Asociación solo por nombre</span>}
       <span className="case-report-card__footer">
         <span id={`${prefix}-votes`}>{Number(report.votos?.up) || 0} a favor · {Number(report.votos?.down) || 0} en contra</span>
@@ -62,7 +64,7 @@ function ReportPreview({ report, nameOnly, onOpenReport }) {
   </article>;
 }
 
-export default function PlayerCaseReports({ reports, payload, player, caseId, loading, onOpenReport }) {
+export default function PlayerCaseReports({ reports, payload, player, caseId, loading, onOpenReport, open }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -73,7 +75,8 @@ export default function PlayerCaseReports({ reports, payload, player, caseId, lo
   const visiblePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
   const shownReports = filtered.slice((visiblePage - 1) * PAGE_SIZE, visiblePage * PAGE_SIZE);
   if (!loading && !reports.length) return null;
-  return <SpecialTextContent><section className="case-reports" aria-labelledby="linked-reports-title">
+  return <div id="linked-reports-content" className="case-reports-control" hidden={!open}>
+    {open && <SpecialTextContent><section className="case-reports" aria-labelledby="linked-reports-title">
     <header className="case-reports__header"><h2 id="linked-reports-title">Reportes <span>({payload ? reports.length : '—'})</span></h2>{payload && filtered.length !== reports.length && <p className="case-report-count" role="status" aria-live="polite">{filtered.length} resultados</p>}</header>
     {loading && (player || caseId) && <Skeleton label="Cargando reportes del jugador…" rows={4} />}
     {payload?.nameOnlyReportIds?.length > 0 && <p className="case-association-note" role="status">{payload.nameOnlyReportIds.length} reporte(s) solo por nombre; identidad sin confirmar.</p>}
@@ -92,5 +95,6 @@ export default function PlayerCaseReports({ reports, payload, player, caseId, lo
         nameOnly={payload?.nameOnlyReportIds?.some(id => String(id) === String(report.id))} />)}
     </div>}
     {filtered.length > PAGE_SIZE && <nav className="case-pagination" aria-label="Páginas de reportes"><button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary" disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}><CyberButtonLabel>Anterior</CyberButtonLabel></button><span>{visiblePage} / {Math.ceil(filtered.length / PAGE_SIZE)}</span><button type="button" className="cyber-button-small mw-cyber-button mw-cyber-button--secondary" disabled={visiblePage * PAGE_SIZE >= filtered.length} onClick={() => setPage(visiblePage + 1)}><CyberButtonLabel>Siguiente</CyberButtonLabel></button></nav>}
-  </section></SpecialTextContent>;
+  </section></SpecialTextContent>}
+  </div>;
 }

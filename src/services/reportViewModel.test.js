@@ -58,6 +58,7 @@ test('missing and legacy values retain their established defaults', () => {
   assert.deepEqual(view.evidencias, []);
   assert.deepEqual(view.labels, []);
   assert.deepEqual(view.votos, { up: 0, down: 0, comentarios: [] });
+  assert.equal(mapWordpressReportToReporte({ id: 8 }).categoria, '');
   const legacy = normalizeReporte({ id: 1, categorias: ['MODDER'], severidad: 'alta', severity: 'critical', reportadoPor: 'PRIVATE' });
   assert.equal(legacy.categoria, 'modder');
   assert.equal(legacy.validacion, 'pendiente');
