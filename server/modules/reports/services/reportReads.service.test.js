@@ -126,6 +126,11 @@ test('anonymous report reads and votes keep signed browser identities distinct a
 
 test('username-only lookups resolve RID server-side and enrich a player with no WordPress reports', async () => {
   const originalFetch = globalThis.fetch;
+  let socialCalls = 0;
+  const socialClub = { async searchPlayers() {
+    socialCalls++;
+    return { status: 502, payload: { ok: false } };
+  } };
   globalThis.fetch = async (url) => {
     const href = String(url);
     if (href.startsWith('https://sc-cache.com/n/')) return Response.json({ id: 171334841 });
@@ -136,16 +141,22 @@ test('username-only lookups resolve RID server-side and enrich a player with no 
     throw new Error(`Unexpected request: ${href}`);
   };
   try {
-    const result = await accessReportData({ config, username: 'Magnate-_-420', logger });
+    const result = await accessReportData({ config, username: 'Magnate-_-420', socialClub, logger });
     assert.equal(result.status, 200);
     assert.equal(result.payload.player.rid, '171334841');
     assert.deepEqual(result.payload.player.names.map(entry => entry.name), ['Magnate-_-420', 'Rorrooh']);
     assert.ok(result.payload.player.avatars.length > 0);
+    assert.equal(socialCalls, 0, 'A resolved identity must not start an unused Social Club request');
   } finally { globalThis.fetch = originalFetch; }
 });
 
 test('public lookup returns sc-cache names and avatars without WordPress reports', async () => {
   const originalFetch = globalThis.fetch;
+  let socialCalls = 0;
+  const socialClub = { async searchPlayers() {
+    socialCalls++;
+    return { status: 502, payload: { ok: false } };
+  } };
   globalThis.fetch = async (url) => {
     const href = String(url);
     if (href.startsWith('https://sc-cache.com/n/')) return Response.json({ id: 78584080 });
@@ -153,11 +164,12 @@ test('public lookup returns sc-cache names and avatars without WordPress reports
     throw new Error(`Unexpected request: ${href}`);
   };
   try {
-    const result = await readPublicPlayerProfile({ username: 'BetterCallsSaul' });
+    const result = await readPublicPlayerProfile({ username: 'BetterCallsSaul', socialClub });
     assert.equal(result.player.rid, '78584080');
     assert.deepEqual(result.player.names, [{ name: 'BetterCallsSaul', time: 1761102672 }]);
     assert.equal(result.player.avatars.length, 2);
     assert.equal(result.player.reports, undefined);
+    assert.equal(socialCalls, 0, 'Public identity reads must not depend on an unnecessary upstream search');
   } finally { globalThis.fetch = originalFetch; }
 });
 

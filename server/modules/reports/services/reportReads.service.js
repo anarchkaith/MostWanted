@@ -68,10 +68,9 @@ async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub
   let account = null;
   const cleanName = username.trim();
   if (!normalizedRid && cleanName) {
-    const socialLookup = SOCIAL_CLUB_NAME.test(cleanName) ? socialClub.searchPlayers({ name: cleanName }) : null;
     normalizedRid = await fetchScCacheRidByName({ username: cleanName });
-    if (!normalizedRid && socialLookup) {
-      const result = await socialLookup;
+    if (!normalizedRid && SOCIAL_CLUB_NAME.test(cleanName)) {
+      const result = await socialClub.searchPlayers({ name: cleanName });
       if (result.status !== 200) throw new Error('socialclub_player_lookup_unavailable');
       const matches = result.payload.accounts.filter(entry => nameKey(entry.name) === nameKey(cleanName));
       const ids = new Set(matches.map(entry => entry.rid));
