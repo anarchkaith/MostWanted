@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCareerGroups, buildCareerModel, buildWeaponGroups, fetchSocialClubAccount, fetchSocialClubCareer, parseStatValue, searchCareerGroups,
-  SOCIAL_CLUB_CAREER_SECTIONS, SOCIAL_CLUB_PLATFORMS,
+  onlineCareerSummary, SOCIAL_CLUB_CAREER_SECTIONS, SOCIAL_CLUB_PLATFORMS,
 } from './socialClubCareer.js';
 import { careerAwardLevelLabel } from './socialClubCareerEs.js';
 
@@ -15,6 +15,21 @@ test('parses Social Club display values into chartable numbers', () => {
 });
 
 const row = (category, key, value, label = key) => ({ category, key, label, value });
+
+test('online summary prioritizes multiplayer time and keeps zeroes without substituting general totals', () => {
+  const general = row('Overview', 'TOTAL_PLAYING_TIME', '75:08:53');
+  assert.deepEqual(onlineCareerSummary([general]), []);
+  const summary = onlineCareerSummary([
+    general, row('Career', 'MPPLY_KILL_DEATH_RATIO', '3.59'),
+    row('Career', 'MPPLY_KILLS_PLAYERS', '0'), row('Career', 'MPPLY_TOTAL_TIME_SPENT_FREEMODE', '9d 4h'),
+  ]);
+  assert.deepEqual(summary.map(item => item.value), ['9 d 4 h', '0', '3,59']);
+});
+
+test('career overview distinguishes millions of RP from minutes played', () => {
+  const { overview } = buildCareerModel([row('Overview', 'RP', '43M'), row('Overview', 'TOTAL_PLAYING_TIME', '43m')]);
+  assert.deepEqual(overview.map(entry => entry.value), ['43 M', '43 m']);
+});
 
 test('localizes upstream metric labels, units and award tiers without changing IDs or numeric skills', () => {
   const [skills, vehicles, weapons] = buildCareerGroups([

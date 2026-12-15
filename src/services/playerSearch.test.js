@@ -49,6 +49,13 @@ test('keyword matches survive merging and different RIDs are never combined', ()
   assert.equal(mergePlayerMatches([], [{ nickname: 'Player', matchedQuery: 'otro', searchMatches: [{ field: 'Motivo', text: 'sin coincidencias' }] }], query).length, 0);
 });
 
+test('name-only results merge only for an unambiguous player', () => {
+  const players = [{ nickname: 'Player' }, { nickname: 'Player', rid: '123' }];
+  assert.deepEqual(mergePlayerMatches([], players, 'Player').map(item => item.rid), ['123']);
+  players.push({ nickname: 'Player', rid: '456' });
+  assert.deepEqual(mergePlayerMatches([], players, 'Player').map(item => item.rid).sort(), ['', '123', '456']);
+});
+
 test('server matches remain selectable even when excerpts omit one of multiple search terms', () => {
   const matches = mergePlayerMatches([], [{
     nickname: 'Player', rid: '123', matchedQuery: 'carreras nocturnas',

@@ -135,7 +135,7 @@ export default function PlayerBackgroundPanel({
         </div>}
 
         <div className="pbp-content">
-          {isLoading && (
+          {isLoading && variant !== 'dossier' && (
             <Skeleton label="Cargando información del jugador…" rows={2} />
           )}
 

@@ -10,6 +10,7 @@ let server;
 let PlayerDossierActions;
 let ReportPreview;
 let PlayerDossierFile;
+let PlayerCaseClassification;
 
 before(async () => {
   server = await createServer({
@@ -18,6 +19,7 @@ before(async () => {
   ({ ReportPreview } = await server.ssrLoadModule('/components/player/PlayerCaseReports.jsx'));
   ({ default: PlayerDossierActions } = await server.ssrLoadModule('/components/player/PlayerDossierActions.jsx'));
   ({ default: PlayerDossierFile } = await server.ssrLoadModule('/components/player/PlayerDossierFile.jsx'));
+  ({ PlayerCaseClassification } = await server.ssrLoadModule('/components/player/PlayerCaseAssessment.jsx'));
 });
 
 after(async () => {
@@ -61,17 +63,31 @@ test('report cards retain known facts while omitting missing validation', () => 
   assert.match(html, /case-report-9-facts/);
 });
 
-test('reports start collapsed behind a discoverable control', () => {
+test('statistics and reports stay collapsed on initial player lookup', () => {
   const report = mapWordpressReportToReporte(publicReport({ id: 8, nickname: 'Jugador' }));
   const html = renderToStaticMarkup(createElement(PlayerDossierActions, {
     reports: [report], payload: {}, player: { nickname: 'Jugador' }, rid: '123', onOpenReport: () => {},
   }));
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /aria-controls="linked-reports-content"/);
-  assert.match(html, /Ver reportes/);
-  assert.match(html, /Investigar/);
-  assert.ok(html.indexOf('Investigar') < html.indexOf('id="linked-reports-content"'));
+  assert.match(html, /aria-expanded="false" aria-controls="player-research-content"/);
+  assert.match(html, /Estadísticas/);
+  assert.doesNotMatch(html, /Carrera del jugador|Analizar incongruencias/);
   assert.doesNotMatch(html, /case-report-card__button/);
+});
+
+test('the saved H.E.X. report is readable above optional detail panels even while refreshing', () => {
+  const html = renderToStaticMarkup(createElement(PlayerDossierFile, {
+    investigation: { nombre: 'Player', rid: '123' }, names: [{ name: 'Alias' }], crews: [],
+    classification: createElement(PlayerCaseClassification, {
+      text: '**Resumen disponible**', classification: { reportCount: 1, updatedAt: '2026-10-01', stale: true }, waiting: true,
+    }),
+    actions: createElement(PlayerDossierActions, { rid: '123', reports: [{ id: 7 }] }),
+  }));
+  assert.match(html, /<strong>Resumen disponible<\/strong>/);
+  assert.match(html, /Resumen pendiente de actualizar/);
+  assert.ok(html.indexOf('Resumen disponible') < html.indexOf('Herramientas de investigación'));
+  assert.doesNotMatch(html, /Generando análisis|<details open|case-report-card__button/);
 });
 
 test('dossier actions omit unavailable reports and research', () => {
@@ -80,7 +96,7 @@ test('dossier actions omit unavailable reports and research', () => {
     caseManagement: createElement('button', null, 'Registrar reporte'),
   }));
   assert.match(html, /Registrar reporte/);
-  assert.doesNotMatch(html, /Ver reportes|Investigar|linked-reports-content|player-research-content/);
+  assert.doesNotMatch(html, /Reportes|Estadísticas|linked-reports-content|player-research-content/);
 });
 
 test('player dossier shows current avatars but not historical report avatars', () => {
@@ -93,6 +109,19 @@ test('player dossier shows current avatars but not historical report avatars', (
   assert.ok(html.indexOf('Avatares del jugador') < html.indexOf('dz-identity__player'));
   assert.equal((html.match(/class="pbp-current__avatar"/g) || []).length, 1);
   assert.doesNotMatch(html, /historical\.png|Avatares anteriores|Avatares actuales/);
+});
+
+test('dossier dates only the displayed name and omits unknown dates', () => {
+  for (const time of [0, 1763238566]) {
+    const html = renderToStaticMarkup(createElement(PlayerDossierFile, {
+      investigation: { nombre: 'Player', rid: '123', profile: { nameHistory: [
+        { name: 'Other', time: 1700000000 }, { name: 'player', time },
+      ] } },
+      names: [], crews: [],
+    }));
+    assert.equal(html.includes('Último registro del nombre:'), time > 0);
+    if (time) assert.ok(html.includes(new Date(time * 1000).toLocaleDateString('es-ES')));
+  }
 });
 
 test('dossier keeps current crew separate from recorded crews and actions near identity', () => {
@@ -110,9 +139,11 @@ test('dossier keeps current crew separate from recorded crews and actions near i
     }),
   }));
   assert.ok(html.indexOf('Crew actual') < html.indexOf('Registrar reporte'));
-  assert.ok(html.indexOf('Ver reportes') < html.indexOf('Crews donde participó'));
-  assert.ok(html.indexOf('Investigar') < html.indexOf('Crews donde participó'));
-  assert.ok(html.indexOf('Crews donde participó') < html.indexOf('Crew registrada'));
+  assert.match(html, /Historial de identidad/);
+  assert.ok(html.indexOf('Crews donde participó') < html.indexOf('Estadísticas'));
+  assert.ok(html.indexOf('Estadísticas') < html.indexOf('Registrar reporte'));
+  assert.match(html, /<summary>[\s\S]*Crew registrada \/ Otra crew[\s\S]*<\/summary>/);
+  assert.ok(html.indexOf('Crews donde participó') < html.lastIndexOf('Crew registrada'));
   assert.match(html, /dz-subsection--recorded-crews/);
   assert.match(html, /Otra crew/);
   assert.doesNotMatch(html, /> Perfil del jugador</);

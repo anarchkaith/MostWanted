@@ -15,6 +15,20 @@ export const SOCIAL_CLUB_PLATFORMS = [
 
 export const DEFAULT_SOCIAL_CLUB_PLATFORM = 'pc';
 
+const ONLINE_METRICS = [
+  ['MPPLY_TOTAL_TIME_SPENT_FREEMODE', 'Tiempo en GTA Online'],
+  ['MPPLY_KILLS_PLAYERS', 'Bajas de jugadores'],
+  ['MPPLY_DEATHS_PLAYER', 'Muertes por jugadores'],
+  ['MPPLY_KILL_DEATH_RATIO', 'K/D competitivo'],
+];
+
+export function onlineCareerSummary(rows) {
+  return ONLINE_METRICS.flatMap(([key, label]) => {
+    const row = rows.find(entry => entry.key === key);
+    return row ? [{ key, label, value: displayValue(row.value) }] : [];
+  });
+}
+
 export const SOCIAL_CLUB_CAREER_SECTIONS = [
   { value: 'overview', label: 'Resumen' },
   { value: 'stats', label: 'Estadísticas' },
@@ -214,8 +228,8 @@ function displayValue(value) {
   if (/^yes$/i.test(text)) return 'Sí';
   if (/^no$/i.test(text)) return 'No';
   if (/^(?:n\/a|not available)$/i.test(text)) return 'Sin datos';
-  if (/^(?:\d+\s*[dhms]\s*)+$/i.test(text)) {
-    return [...text.matchAll(/(\d+)\s*([dhms])/gi)].map(([, amount, unit]) => `${amount} ${unit.toLowerCase()}`).join(' ');
+  if (/^(?:\d+\s*[dhms]\s*)+$/.test(text)) {
+    return [...text.matchAll(/(\d+)\s*([dhms])/g)].map(([, amount, unit]) => `${amount} ${unit}`).join(' ');
   }
   if (/^[\d,.]+\s*\/\s*[\d,.]+$/.test(text)) return text.split('/').map(displayValue).join(' / ');
   const number = text.match(/^(\$?)([\d,]+(?:\.\d+)?)([KMBT])?(?:\s*(miles|ft|mph|%))?$/i);

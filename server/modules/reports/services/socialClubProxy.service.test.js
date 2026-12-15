@@ -122,8 +122,23 @@ test('RID identity uses only a matching upstream ID and shares the career cache'
   assert.deepEqual((await proxy.getPlayerIdentity({ rid: '123' })).payload.identity, { rid: '123', name: 'Player' });
   assert.equal((await proxy.getCareer({ rid: '123' })).payload.nickname, 'Player');
   assert.equal(calls, 1);
-  assert.equal((await proxy.getPlayerIdentity({ rid: '456' })).payload.identity, null);
+  assert.equal((await proxy.getPlayerIdentity({ rid: '456' })).status, 502);
   assert.equal((await proxy.getPlayerIdentity({ rid: 'bad' })).status, 400);
+});
+
+test('reverse identity lookup excludes expired and ambiguous matches', async () => {
+  let now = 0;
+  const proxy = createSocialClubProxy({ now: () => now, fetchImpl: async url => jsonResponse({
+    player: { rockstarId: new URL(url).searchParams.get('id'), nickname: 'SameName' }, rows: [],
+  }) });
+  await proxy.getPlayerIdentity({ rid: '1' });
+  assert.equal(proxy.cachedIdentity('samename').rid, '1');
+  assert.equal(proxy.cachedIdentity('Same'), null);
+  now += 3600000;
+  assert.equal(proxy.cachedIdentity('SameName'), null);
+  await proxy.getPlayerIdentity({ rid: '1' });
+  await proxy.getPlayerIdentity({ rid: '2' });
+  assert.equal(proxy.cachedIdentity('SameName'), null);
 });
 
 test('RID identity reports upstream failures instead of inventing a name', async () => {

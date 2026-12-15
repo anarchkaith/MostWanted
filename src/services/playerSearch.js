@@ -46,17 +46,27 @@ export function searchFieldMatches(fields, query) {
 export function mergePlayerMatches(reported, known, query) {
   const text = normalizeSearchText(query);
   if (!text) return [];
+  const players = [...reported, ...known];
+  const ridByName = new Map();
+  for (const player of players) {
+    const name = normalizeSearchText(player.nickname || '');
+    const rid = resolvePlayerRid(player);
+    if (!name || !rid) continue;
+    const previous = ridByName.get(name);
+    ridByName.set(name, previous === undefined || previous === rid ? rid : null);
+  }
   const matches = new Map();
-  for (const player of [...reported, ...known]) {
+  for (const player of players) {
     const nickname = String(player.nickname || '').trim();
     const rid = resolvePlayerRid(player);
     const fields = [...publicSearchFields(player), ...(player.searchMatches || [])];
     const serverMatch = player.matchedQuery === text;
     const searchMatches = serverMatch ? player.searchMatches || [] : searchFieldMatches(fields, query);
     if (!serverMatch && !searchMatches.length) continue;
-    // Merge by normalized nickname, not by rid. This deduplicates "laceration_vi with RID" and "laceration_vi without RID"
     const normalizedNickname = normalizeSearchText(nickname);
-    const key = normalizedNickname || `rid:${rid}`;
+    // Keep name-only excerpts separate when multiple accounts share the name.
+    const key = rid && (!normalizedNickname || ridByName.get(normalizedNickname) === null)
+      ? `rid:${rid}` : normalizedNickname;
     const previous = matches.get(key);
     
     // Prefer RID from any source when merging

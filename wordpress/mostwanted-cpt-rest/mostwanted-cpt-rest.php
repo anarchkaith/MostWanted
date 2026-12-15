@@ -1558,6 +1558,7 @@ function mw_build_player_insights($player_post_id) {
         'username' => $item['nickname'],
         'rid' => $item['rid'],
         'reportCount' => $item['totalReports'],
+        'aiSummary' => $item['aiSummary'],
         'activeCrew' => $active_crew,
         'crews' => mw_unique_strings($crew_names, 25),
         'crewHistory' => mw_safe_meta_array($player_post_id, '_mw_crews_data'),

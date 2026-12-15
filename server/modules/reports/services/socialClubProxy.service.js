@@ -96,6 +96,18 @@ export function createSocialClubProxy({ fetchImpl = fetch, logger = console, now
     return { status: UNAVAILABLE.status, payload: { ok: false, error: UNAVAILABLE.error } };
   }
 
+  function cachedIdentity(name) {
+    const timestamp = now();
+    let match = null;
+    for (const { payload, expiresAt } of cache.values()) {
+      const identity = payload.identity;
+      if (expiresAt <= timestamp || !identity || identity.name.toLowerCase() !== name.toLowerCase()) continue;
+      if (match && match.rid !== identity.rid) return null;
+      match = identity;
+    }
+    return match;
+  }
+
   async function searchPlayers({ name, crewForRid = '' }) {
     const cleanName = typeof name === 'string' ? name.trim() : '';
     if (!NAME_PATTERN.test(cleanName)) {
@@ -139,9 +151,11 @@ export function createSocialClubProxy({ fetchImpl = fetch, logger = console, now
     return cached(`career:${section}:${platform}:${rid}`, CAREER_TTL_MS, async () => {
       const body = await getJson('career', { platform, section, id: rid });
       if (!body || !Array.isArray(body.rows)) throw new Error('invalid_socialclub_career_response');
-      const nickname = String(body.player?.nickname ?? '');
+      const nickname = typeof body.player?.nickname === 'string' ? body.player.nickname : '';
+      const sourceRid = body.player?.rockstarId;
+      if (sourceRid != null && String(sourceRid) !== rid) throw new Error('socialclub_career_rid_mismatch');
       return {
-        identity: String(body.player?.rockstarId ?? '') === rid && NAME_PATTERN.test(nickname)
+        identity: (typeof sourceRid === 'string' || Number.isSafeInteger(sourceRid)) && NAME_PATTERN.test(nickname)
           ? { rid, name: nickname } : null,
         payload: {
           ok: true,
@@ -188,5 +202,5 @@ export function createSocialClubProxy({ fetchImpl = fetch, logger = console, now
     }
   }
 
-  return { searchPlayers, getCareer, getPlayerIdentity, platforms: [...CAREER_PLATFORMS] };
+  return { searchPlayers, getCareer, getPlayerIdentity, cachedIdentity, platforms: [...CAREER_PLATFORMS] };
 }

@@ -1,6 +1,7 @@
 import { readWordpressReport, readWordpressPlayerInsights, postWordpressReportVote } from '../../../reports/wordpressClient.js';
 import { hasWordpressReportsConfig } from '../../../reports/wordpressConfig.js';
 import { publicReport } from '../../expedientes/services/caseReports.service.js';
+import { SUMMARY_VERSION } from '../../expedientes/services/caseSummary.service.js';
 import { buildScAvatarCandidates, fetchScCacheAliases, fetchScCacheRidByName } from '../../../reportes/store.js';
 import { createSocialClubProxy } from './socialClubProxy.service.js';
 
@@ -38,8 +39,19 @@ function mergeAvatarUrls(...lists) {
   return [...urls].slice(0, MAX_PLAYER_AVATARS);
 }
 
-function publicPlayerInsights(player) {
+function publishedSummary(player, rid) {
+  const summary = player.aiSummary;
+  if (!summary || summary.summaryVersion !== SUMMARY_VERSION || summary.stale !== false
+    || !player.rid || (rid && String(player.rid) !== rid)
+    || typeof summary.text !== 'string' || !summary.text.trim()
+    || !Number.isSafeInteger(summary.reportCount) || summary.reportCount < 1
+    || typeof summary.updatedAt !== 'string' || !Number.isFinite(Date.parse(summary.updatedAt))) return null;
+  return { text: summary.text, updatedAt: summary.updatedAt, reportCount: summary.reportCount };
+}
+
+function publicPlayerInsights(player, rid) {
   if (!player) return null;
+  const aiSummary = publishedSummary(player, rid);
   const select = (items, keys) => Array.isArray(items) ? items.map(item => {
     if (typeof item === 'string') return item;
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
@@ -47,6 +59,7 @@ function publicPlayerInsights(player) {
   }).filter(Boolean) : [];
   return {
     username: typeof player.username === 'string' ? player.username : '',
+    ...(aiSummary ? { aiSummary } : {}),
     rid: typeof player.rid === 'string' || typeof player.rid === 'number' ? String(player.rid) : '',
     ...(Number.isSafeInteger(player.reportCount) && player.reportCount >= 0 ? { reportCount: player.reportCount } : {}),
     activeCrew: typeof player.activeCrew === 'string' ? player.activeCrew : '',
@@ -69,6 +82,7 @@ async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub
   const cleanName = username.trim();
   if (!normalizedRid && cleanName) {
     normalizedRid = await fetchScCacheRidByName({ username: cleanName });
+    if (!normalizedRid) normalizedRid = socialClub.cachedIdentity(cleanName)?.rid || '';
     if (!normalizedRid && SOCIAL_CLUB_NAME.test(cleanName)) {
       const result = await socialClub.searchPlayers({ name: cleanName });
       if (result.status !== 200) throw new Error('socialclub_player_lookup_unavailable');
@@ -81,12 +95,11 @@ async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub
   }
   if (!/^\d+$/.test(normalizedRid)) return player;
 
-  const needsIdentity = !cleanName;
   const [scCache, identityResult] = await Promise.all([
     fetchScCacheAliases({ rid: normalizedRid }),
-    needsIdentity ? socialClub.getPlayerIdentity({ rid: normalizedRid }) : null,
+    socialClub.getPlayerIdentity({ rid: normalizedRid }),
   ]);
-  const resolvedName = identityResult?.payload?.identity?.name || '';
+  const resolvedName = identityResult.payload.identity?.name || account?.name || '';
   const names = mergeNameEntries(player?.names || [], scCache.names || [], account ? [account.name] : [], resolvedName ? [resolvedName] : []);
   const avatars = mergeAvatarUrls(player?.avatars || [], buildScAvatarCandidates(normalizedRid));
   if (!player && names.length === 0 && avatars.length === 0) return null;
@@ -95,7 +108,7 @@ async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub
     ...(player || {}),
     rid: normalizedRid,
     ...(resolvedName ? { currentName: resolvedName } : {}),
-    ...(needsIdentity && !resolvedName ? { identityStatus: identityResult.status === 200 ? 'not_found' : 'unavailable' } : {}),
+    ...(!resolvedName ? { identityStatus: identityResult.status === 200 ? 'not_found' : 'unavailable' } : {}),
     names,
     avatars,
   };
@@ -151,7 +164,7 @@ export async function accessReportData({ config, reportId, username = '', rid = 
       return { status: 200, payload: { ok: true, report: publicReport(data.report) } };
     }
     if (data.player !== null && (!data.player || typeof data.player !== 'object' || Array.isArray(data.player))) throw new Error('invalid_player_response');
-    const player = await enrichPlayerWithRid(publicPlayerInsights(data.player), { rid, username: username.trim(), socialClub });
+    const player = await enrichPlayerWithRid(publicPlayerInsights(data.player, rid), { rid, username: username.trim(), socialClub });
     return { status: 200, payload: { ok: true, player } };
   } catch (error) {
     logger.error('[reports] No se pudo consultar o actualizar el reporte.', { status: error.status || 0, message: error.message });

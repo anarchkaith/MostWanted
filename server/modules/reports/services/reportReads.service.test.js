@@ -5,10 +5,16 @@ import { registerReportsRoutes } from '../http/reports.routes.js';
 import { registerExpedientesRoutes } from '../../expedientes/http/expedientes.routes.js';
 import { registerCasesRoutes } from '../../expedientes/http/cases.routes.js';
 import { accessReportData, readPublicPlayerProfile } from './reportReads.service.js';
+import { createSocialClubProxy } from './socialClubProxy.service.js';
+import { SUMMARY_VERSION } from '../../expedientes/services/caseSummary.service.js';
 import { createCaseReportsSource } from '../../expedientes/services/caseReports.service.js';
 
 const config = { enabled: true, baseUrl: 'https://wordpress.test', apiSecret: 'test-secret', timeoutMs: 1000 };
 const logger = { error() {}, info() {} };
+const noCareer = {
+  cachedIdentity: () => null,
+  getPlayerIdentity: async () => ({ status: 200, payload: { identity: null } }),
+};
 
 test('private report surfaces and submission deny anonymous callers', async () => {
   const app = express();
@@ -61,7 +67,7 @@ test('scoped backend requests use the existing WordPress secret and verified vot
     assert.equal(report.payload.report.id, 7);
     assert.doesNotMatch(JSON.stringify(report), /SECRET|test-secret/);
     assert.equal(calls[0].url.pathname, '/wp-json/mostwanted/v1/reports/7');
-    const insights = await accessReportData({ config, username: 'Player', rid: '123', logger });
+    const insights = await accessReportData({ config, username: 'Player', rid: '123', logger, socialClub: noCareer });
     assert.equal(insights.status, 200);
     assert.equal(calls[1].url.searchParams.get('rid'), '123');
     assert.deepEqual(insights.payload.player.names, [{ name: 'Old Name', time: 1700000000 }]);
@@ -127,7 +133,7 @@ test('anonymous report reads and votes keep signed browser identities distinct a
 test('username-only lookups resolve RID server-side and enrich a player with no WordPress reports', async () => {
   const originalFetch = globalThis.fetch;
   let socialCalls = 0;
-  const socialClub = { async searchPlayers() {
+  const socialClub = { ...noCareer, async searchPlayers() {
     socialCalls++;
     return { status: 502, payload: { ok: false } };
   } };
@@ -153,7 +159,7 @@ test('username-only lookups resolve RID server-side and enrich a player with no 
 test('public lookup returns sc-cache names and avatars without WordPress reports', async () => {
   const originalFetch = globalThis.fetch;
   let socialCalls = 0;
-  const socialClub = { async searchPlayers() {
+  const socialClub = { ...noCareer, async searchPlayers() {
     socialCalls++;
     return { status: 502, payload: { ok: false } };
   } };
@@ -171,6 +177,42 @@ test('public lookup returns sc-cache names and avatars without WordPress reports
     assert.equal(result.player.reports, undefined);
     assert.equal(socialCalls, 0, 'Public identity reads must not depend on an unnecessary upstream search');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('player insights only include current public H.E.X. summaries for the same RID', async t => {
+  const summary = { text: 'Resumen', updatedAt: '2026-10-01T00:00:00Z', reportCount: 2 };
+  const player = { rid: '123', aiSummary: {
+    ...summary, summaryVersion: SUMMARY_VERSION, stale: false, sourceRevision: 'internal',
+  } };
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('player-insights')
+    ? Response.json({ ok: true, player }) : Response.json([]));
+  const read = async rid => (await accessReportData({ config, rid, socialClub: noCareer, logger })).payload.player.aiSummary;
+  assert.deepEqual(await read('123'), summary);
+  assert.equal(await read('456'), undefined);
+  player.aiSummary.stale = true;
+  assert.equal(await read('123'), undefined);
+  player.aiSummary.stale = false;
+  player.aiSummary.summaryVersion--;
+  assert.equal(await read('123'), undefined);
+});
+
+test('name and RID converge on the same profile including a verified rename and cached reverse lookup', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).endsWith('/n/OldName')) return Response.json({ id: 123 });
+    if (String(url).includes('/r/')) return Response.json([{ name: 'OldName', time: 1234 }]);
+    return new Response(null, { status: 404 });
+  });
+  let calls = 0;
+  const socialClub = createSocialClubProxy({ logger, fetchImpl: async url => {
+    calls++;
+    assert.equal(new URL(url).searchParams.get('id'), '123');
+    return Response.json({ player: { rockstarId: 123, nickname: 'NewName' }, rows: [] });
+  } });
+  const byName = await readPublicPlayerProfile({ username: 'OldName', socialClub });
+  assert.equal(byName.player.currentName, 'NewName');
+  assert.deepEqual(await readPublicPlayerProfile({ rid: '123', socialClub }), byName);
+  assert.deepEqual(await readPublicPlayerProfile({ username: 'newname', socialClub }), byName);
+  assert.equal(calls, 1);
 });
 
 test('RID lookups use verified career identity without inventing a name history date', async () => {
@@ -225,7 +267,7 @@ test('RID lookup keeps available data and exposes unavailable identity', async (
 
 test('username lookups fall back to an exact Social Club match when sc-cache has no RID', async () => {
   const originalFetch = globalThis.fetch;
-  const socialClub = { async searchPlayers() { return { status: 200, payload: { accounts: [
+  const socialClub = { ...noCareer, async searchPlayers() { return { status: 200, payload: { accounts: [
     { rid: '999', name: 'ElforajiidoOther' },
     { rid: '127326336', name: 'Elforajiido' },
   ] } }; } };
@@ -245,15 +287,15 @@ test('username lookups fall back to an exact Social Club match when sc-cache has
       assert.equal(result.player.avatars.length, 2);
       assert.equal(result.player.reports, undefined);
     }
-    const partialOnly = { async searchPlayers() { return { status: 200, payload: { accounts: [
+    const partialOnly = { ...noCareer, async searchPlayers() { return { status: 200, payload: { accounts: [
       { rid: '999', name: 'ElforajiidoOther' },
     ] } }; } };
     assert.equal((await readPublicPlayerProfile({ username: 'Elforajiido', socialClub: partialOnly })).player, null);
-    const ambiguous = { async searchPlayers() { return { status: 200, payload: { accounts: [
+    const ambiguous = { ...noCareer, async searchPlayers() { return { status: 200, payload: { accounts: [
       { rid: '1', name: 'Elforajiido' }, { rid: '2', name: 'ELFORAJIIDO' },
     ] } }; } };
     await assert.rejects(readPublicPlayerProfile({ username: 'Elforajiido', socialClub: ambiguous }), /ambiguous_socialclub_player/);
-    const unavailable = { async searchPlayers() { return { status: 502, payload: { ok: false } }; } };
+    const unavailable = { ...noCareer, async searchPlayers() { return { status: 502, payload: { ok: false } }; } };
     await assert.rejects(readPublicPlayerProfile({ username: 'Elforajiido', socialClub: unavailable }), /socialclub_player_lookup_unavailable/);
     assert.equal((await accessReportData({ config, username: 'Elforajiido', socialClub: unavailable, logger })).status, 502);
   } finally { globalThis.fetch = originalFetch; }
@@ -261,7 +303,7 @@ test('username lookups fall back to an exact Social Club match when sc-cache has
 
 test('public lookup route uses the shared Social Club proxy and reports upstream failures', async () => {
   const originalFetch = globalThis.fetch;
-  const socialClub = { async searchPlayers() { return { status: 200, payload: { accounts: [
+  const socialClub = { ...noCareer, async searchPlayers() { return { status: 200, payload: { accounts: [
     { rid: '127326336', name: 'Elforajiido' },
   ] } }; } };
   const app = express();

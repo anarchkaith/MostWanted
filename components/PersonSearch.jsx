@@ -101,7 +101,7 @@ export default function PersonSearch({ reports, knownPlayers, onSelect, revision
         <label htmlFor="person-search">Buscar en MostWanted</label>
         <div className="person-search__row">
           <div className="cyber-input-full mw-cyber-input">
-            <input id="person-search" type="search" role="combobox" aria-label="Nombre, RID o palabras clave" aria-autocomplete="list" aria-expanded={open && Boolean(term)} aria-controls="person-search-results" aria-activedescendant={open && active >= 0 && active < resultLimit && matches[active] ? `person-match-${active}` : undefined} value={query} maxLength={100} autoComplete="off" placeholder="Nombre, RID o palabras clave…" onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); }} onKeyDown={event => {
+            <input id="person-search" type="search" role="combobox" aria-label="Nombre, RID o palabras clave" aria-autocomplete="list" aria-expanded={open && Boolean(term)} aria-controls="person-search-results" aria-activedescendant={open && active >= 0 && active < resultLimit && matches[active] ? `person-match-${active}` : undefined} value={query} maxLength={100} autoComplete="off" placeholder="Nombre, RID o texto…" onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); }} onKeyDown={event => {
               if (event.key === 'Escape') { setOpen(false); setActive(-1); }
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();

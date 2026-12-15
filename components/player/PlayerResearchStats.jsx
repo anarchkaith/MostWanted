@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import CyberSelect from '../ui/CyberSelect';
 import ErrorAlert from '../ui/ErrorAlert';
 import Skeleton from '../ui/Skeleton';
@@ -6,13 +7,12 @@ import SpecialText from '../ui/SpecialText';
 import PlayerIntelSignals from './PlayerIntelSignals';
 import {
   DEFAULT_SOCIAL_CLUB_PLATFORM, SOCIAL_CLUB_CAREER_SECTIONS, SOCIAL_CLUB_PLATFORMS,
-  buildCareerGroups, buildCareerModel, buildWeaponGroups, fetchSocialClubCareer, searchCareerGroups,
+  buildCareerGroups, buildCareerModel, buildWeaponGroups, fetchSocialClubCareer, onlineCareerSummary, searchCareerGroups,
 } from '../../src/services/socialClubCareer';
 import '../../styles/PlayerResearchStats.css';
 import { careerAwardLevelLabel } from '../../src/services/socialClubCareerEs';
 
-const RING_RADIUS = 36;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const sections = [{ value: 'online', label: 'GTA Online' }, ...SOCIAL_CLUB_CAREER_SECTIONS];
 
 function ResearchEmpty({ title, detail }) {
   return <div className="player-research__blank" role="status">
@@ -42,18 +42,18 @@ function rateLabel(rate, approximate) {
   return `${prefix}${Math.round(percent)}%`;
 }
 
-function ResultCard({ result }) {
+function ResultRow({ result }) {
+  const reduced = useReducedMotion();
   const rate = rateLabel(result.rate, result.approximate);
   return <li className="player-research__duel">
-    <header>
-      <h5>{result.name}</h5>
-      {result.rate !== null && <svg viewBox="0 0 96 96" role="img" aria-label={`${rate} de victorias`}>
-        <circle className="player-research__ring-track" cx="48" cy="48" r={RING_RADIUS} />
-        <circle className="player-research__ring-value" cx="48" cy="48" r={RING_RADIUS}
-          strokeDasharray={`${RING_LENGTH * result.rate} ${RING_LENGTH}`} transform="rotate(-90 48 48)" />
-        <text x="48" y="54" textAnchor="middle">{rate}</text>
-      </svg>}
-    </header>
+    <h5>{result.name}</h5>
+    {result.rate !== null ? <div className="player-research__win-rate" role="img" aria-label={`${rate} de victorias`}>
+      <span className="player-research__track">
+        <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: result.rate }}
+          transition={{ duration: reduced ? 0 : 0.45, ease: 'easeOut' }} />
+      </span>
+      <strong>{rate}</strong>
+    </div> : <span className="player-research__note">Sin porcentaje comparable</span>}
     {result.primary.length > 0 && <dl className="player-research__score">
       {result.primary.map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
     </dl>}
@@ -174,24 +174,27 @@ function CareerSectionContent({ section, payload, groups, selectedCategory, onSe
 
 export default function PlayerResearchStats({ rid }) {
   const [platform, setPlatform] = useState(DEFAULT_SOCIAL_CLUB_PLATFORM);
-  const [section, setSection] = useState('overview');
+  const [section, setSection] = useState('online');
+  const sourceSection = section === 'online' ? 'stats' : section;
   const [selectedCategory, setSelectedCategory] = useState('');
   const [filter, setFilter] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [analyze, setAnalyze] = useState(false);
   const [state, setState] = useState({ status: 'loading', payload: null, error: '' });
   const cache = useRef(new Map());
 
   useEffect(() => {
     const controller = new AbortController();
-    const key = `${rid}:${platform}:${section}`;
+    const key = `${rid}:${platform}:${sourceSection}`;
     const cached = cache.current.get(key);
     if (cached) {
       setState({ status: 'ready', payload: cached, error: '' });
       return () => controller.abort();
     }
     setState({ status: 'loading', payload: null, error: '' });
-    fetchSocialClubCareer({ rid, platform, section, signal: controller.signal })
+    fetchSocialClubCareer({ rid, platform, section: sourceSection, signal: controller.signal })
       .then(payload => {
+        if (controller.signal.aborted) return;
         cache.current.set(key, payload);
         setState({ status: 'ready', payload, error: '' });
       })
@@ -199,44 +202,54 @@ export default function PlayerResearchStats({ rid }) {
         if (error.name !== 'AbortError') setState({ status: 'error', payload: null, error: error.message });
       });
     return () => controller.abort();
-  }, [rid, platform, section, attempt]);
+  }, [rid, platform, sourceSection, attempt]);
 
   const model = useMemo(() => state.payload?.hasCareer && section === 'overview'
     ? buildCareerModel(state.payload.rows) : null, [state.payload, section]);
-  const groups = useMemo(() => state.payload?.hasCareer && section !== 'overview' && section !== 'weapons'
+  const online = useMemo(() => state.payload?.hasCareer && section === 'online'
+    ? onlineCareerSummary(state.payload.rows) : [], [state.payload, section]);
+  const groups = useMemo(() => state.payload?.hasCareer && section !== 'online' && section !== 'overview' && section !== 'weapons'
     ? buildCareerGroups(state.payload.rows, state.payload.categories) : [], [state.payload, section]);
   useEffect(() => {
     setSelectedCategory('');
     setFilter('');
   }, [platform, section]);
   const platformLabel = SOCIAL_CLUB_PLATFORMS.find(option => option.value === platform)?.label || platform;
-  const sectionLabel = SOCIAL_CLUB_CAREER_SECTIONS.find(option => option.value === section)?.label || section;
+  const sectionLabel = sections.find(option => option.value === section)?.label || section;
 
   return (
     <section className="player-research" aria-labelledby="player-research-title" aria-busy={state.status === 'loading'}>
       <header className="player-research__header">
         <div>
-          <p className="player-research__eyebrow">Investigación del jugador</p>
-          <h3 id="player-research-title"><SpecialText>Estadísticas de carrera</SpecialText></h3>
+          <h3 id="player-research-title"><SpecialText>Carrera del jugador</SpecialText></h3>
         </div>
         <CyberSelect id="player-research-platform" aria-label="Plataforma" value={platform}
           options={SOCIAL_CLUB_PLATFORMS} onChange={setPlatform} />
       </header>
 
-      <PlayerIntelSignals rid={rid} platform={platform} platformLabel={platformLabel} />
+      <details className="player-research__analysis" onToggle={event => {
+        if (event.currentTarget.open) setAnalyze(true);
+      }}>
+        <summary>Analizar incongruencias <span>H.E.X. / {platformLabel}</span></summary>
+        {analyze && <PlayerIntelSignals rid={rid} platform={platform} platformLabel={platformLabel} />}
+      </details>
 
       <nav className="player-research__tabs player-research__section-tabs" role="tablist" aria-label="Secciones de carrera">
-        {SOCIAL_CLUB_CAREER_SECTIONS.map(item => <button key={item.value} id={`player-research-tab-${item.value}`}
+        {sections.map(item => <button key={item.value} id={`player-research-tab-${item.value}`}
           type="button" role="tab" aria-controls={`player-research-panel-${item.value}`}
           aria-selected={String(section === item.value)} onClick={() => setSection(item.value)}>{item.label}</button>)}
       </nav>
 
-      <div id={`player-research-panel-${section}`} role="tabpanel" aria-labelledby={`player-research-tab-${section}`} tabIndex={0}>
+      <div key={`${platform}:${section}`} className="player-research__viewport" id={`player-research-panel-${section}`} role="tabpanel" aria-labelledby={`player-research-tab-${section}`} tabIndex={0}>
         {state.status === 'loading' && <Skeleton label={`Consultando ${sectionLabel.toLocaleLowerCase()}…`} rows={4} />}
         {state.status === 'error' && <ErrorAlert error={state.error} onRetry={() => setAttempt(count => count + 1)} />}
         {state.status === 'ready' && !state.payload?.hasCareer && <ResearchEmpty title="Sin datos de carrera" detail={platformLabel} />}
-        {state.status === 'ready' && state.payload?.hasCareer && state.payload.rows.length === 0 &&
+        {state.status === 'ready' && state.payload?.hasCareer && (section === 'online' ? !online.length : !state.payload.rows.length) &&
           <ResearchEmpty title="Sin registros disponibles" detail={sectionLabel} />}
+
+        {online.length > 0 && <dl className="player-research__overview">
+          {online.map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+        </dl>}
 
         {model && state.payload.rows.length > 0 && <div className="player-research__career">
         {model.overview.length > 0 && <section className="player-research__section">
@@ -257,10 +270,10 @@ export default function PlayerResearchStats({ rid }) {
             <span>Victorias, partidas y marcas por actividad</span>
           </div>
           <ul className="player-research__duels" aria-label="Resultados competitivos">
-            {model.competitive.map(result => <ResultCard key={result.name} result={result} />)}
+            {model.competitive.map(result => <ResultRow key={result.name} result={result} />)}
           </ul>
           {model.competitive.some(result => result.rate !== null) && <p className="player-research__note">
-            El anillo muestra el porcentaje de victorias, redondeado.
+            Las barras comparan el porcentaje de victorias en una escala de 0 a 100 %.
             {model.competitive.some(result => result.approximate) && ' ≈ indica cifras abreviadas por la fuente.'}
           </p>}
         </section>}
@@ -308,7 +321,7 @@ export default function PlayerResearchStats({ rid }) {
         </div>
         </div>}
 
-        {state.status === 'ready' && state.payload?.hasCareer && state.payload.rows.length > 0 && section !== 'overview' && <>
+        {state.status === 'ready' && state.payload?.hasCareer && state.payload.rows.length > 0 && section !== 'overview' && section !== 'online' && <>
         <div className="player-research__section-heading player-research__data-heading">
           <h4>{sectionLabel}</h4>
           <span>{state.payload.rows.length} registros disponibles</span>
