@@ -183,9 +183,22 @@
 
 .dz-history {
   border-top: 0;
+  padding-block: 14px 18px;
 }
 
-.dz-history summary,
+.dz-history__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.dz-history__heading h4 {
+  margin: 0;
+  font: 600 1rem/1.4 var(--font-typewriter);
+  color: var(--dz-ink);
+}
+
 .player-research__analysis > summary {
   padding: 14px 0;
   cursor: pointer;
@@ -193,37 +206,29 @@
   color: var(--dz-ink);
 }
 
-.dz-history summary::marker,
 .player-research__analysis > summary::marker {
   color: var(--dz-accent);
 }
 
-.dz-history summary span,
+.dz-history__heading > span,
 .player-research__analysis > summary span {
   display: inline-block;
-  margin-inline-start: 12px;
   font: 0.75rem/1.5 var(--font-mono);
   color: var(--dz-muted);
 }
 
-.dz-history[open] {
-  padding-bottom: 18px;
-}
-
-.dz-history summary .dz-history__preview {
-  color: var(--dz-ink);
-  font: 1rem/1.4 var(--font-typewriter);
-  overflow-wrap: anywhere;
-  max-width: calc(100% - 20px);
-}
-
-.dz-history[open] .dz-history__preview { display: none; }
+.player-research__analysis > summary span { margin-inline-start: 12px; }
 
 .dz-identity__name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+
+.dz-identity__crew-tag {
+  display: inline-flex;
+  max-width: 100%;
 }
 
 .dz-file .dz-identity__player {
@@ -944,11 +949,10 @@
   .dz-identity__main { gap: 6px; }
   .dz-identity__date, .dz-identity__meta { margin-top: 2px; }
   .dz-file .dz-analysis__item .case-classification { padding: 12px; }
-  .dz-history summary { padding: 8px 0; }
+  .dz-history { padding-block: 10px 14px; }
   .case-report-grid { padding: 16px; }
   .dz-actions { gap: 4px; }
   .dz-actions > button { flex: 1 1 auto; padding-inline: 6px; gap: 5px; }
-  .dz-history summary span,
   .player-research__analysis > summary span { display: block; margin: 4px 0 0 20px; }
   .dz-identity__crew {
     padding: 8px 0 0;
@@ -970,7 +974,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .dz-id-card,
   .dz-action-panels > :not([hidden]),
-  .dz-history[open] .dz-subsection,
   .player-research__analysis[open] .player-intel {
     animation: dz-enter 320ms cubic-bezier(.22, 1, .36, 1) backwards;
   }

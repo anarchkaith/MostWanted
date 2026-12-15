@@ -87,7 +87,7 @@ test('the saved H.E.X. report is readable above optional detail panels even whil
   assert.match(html, /<strong>Resumen disponible<\/strong>/);
   assert.match(html, /Resumen pendiente de actualizar/);
   assert.ok(html.indexOf('Resumen disponible') < html.indexOf('Herramientas de investigación'));
-  assert.doesNotMatch(html, /Generando análisis|<details open|case-report-card__button/);
+  assert.doesNotMatch(html, /Generando análisis|case-report-card__button/);
 });
 
 test('dossier actions omit unavailable reports and research', () => {
@@ -142,11 +142,31 @@ test('dossier keeps current crew separate from recorded crews and actions near i
   assert.match(html, /Historial de identidad/);
   assert.ok(html.indexOf('Crews donde participó') < html.indexOf('Estadísticas'));
   assert.ok(html.indexOf('Estadísticas') < html.indexOf('Registrar reporte'));
-  assert.match(html, /<summary>[\s\S]*Crew registrada \/ Otra crew[\s\S]*<\/summary>/);
-  assert.ok(html.indexOf('Crews donde participó') < html.lastIndexOf('Crew registrada'));
+  assert.match(html, /<section class="dz-history" aria-labelledby="identity-history-title">/);
+  assert.doesNotMatch(html, /<details class="dz-history"/);
+  assert.ok(html.indexOf('Crews donde participó') < html.indexOf('Crew registrada'));
   assert.match(html, /dz-subsection--recorded-crews/);
   assert.match(html, /Otra crew/);
   assert.doesNotMatch(html, /> Perfil del jugador</);
+});
+
+test('only the current crew tag appears beside the player name', () => {
+  const render = crews => renderToStaticMarkup(createElement(PlayerDossierFile, {
+    investigation: { nombre: 'Jugador', rid: '123' }, names: [], crews,
+  }));
+  const historical = { name: 'Crew anterior', url: 'https://socialclub.rockstargames.com/crew/anterior', observations: [],
+    socialClub: { id: '2', tag: 'OLD' } };
+  const current = { name: 'Crew actual', url: 'https://socialclub.rockstargames.com/crew/actual', isCurrent: true, observations: [],
+    socialClub: { id: '1', tag: 'LIVE', color: '#123456' } };
+  const html = render([current, historical]);
+  const nameSection = html.slice(html.indexOf('dz-identity__name'), html.indexOf('dz-identity__meta'));
+  assert.match(nameSection, /Tag de la crew actual:/);
+  assert.match(nameSection, /LIVE/);
+  assert.doesNotMatch(nameSection, /OLD/);
+  assert.equal((html.match(/>LIVE</g) || []).length, 1);
+  assert.match(html, /OLD/);
+  assert.doesNotMatch(render([historical]), /Tag de la crew actual:/);
+  assert.doesNotMatch(render([{ ...current, socialClub: { id: '1', tag: '' } }]), /Tag de la crew actual:/);
 });
 
 test('crew facts retain accessible labels and values while using icons', () => {

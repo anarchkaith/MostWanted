@@ -63,7 +63,7 @@ function CrewList({ entries }) {
       <div className="dz-crews__info">
         <div className="dz-crews__identity">
           <a className="dz-crews__name" href={crew.url} target="_blank" rel="noopener noreferrer" translate="no">{crew.name}</a>
-          {crew.socialClub?.tag && <CrewChip as="span" name={crew.name} tag={crew.socialClub.tag} colour={crew.socialClub.color} />}
+          {!crew.isCurrent && crew.socialClub?.tag && <CrewChip as="span" name={crew.name} tag={crew.socialClub.tag} colour={crew.socialClub.color} />}
         </div>
         <CrewDetails details={crew.socialClub?.details} />
         <PlayerObservations entry={crew} />
@@ -104,6 +104,11 @@ export default function PlayerDossierFile({
               <div className="dz-identity__name">
                 <h3 className="dz-identity__player notranslate" translate="no"
                   style={{ '--name-length': playerName.length }}>{playerName}</h3>
+                {currentCrews.filter(crew => crew.socialClub?.tag).map(crew =>
+                  <span className="dz-identity__crew-tag" key={crew.socialClub.id}>
+                    <span className="sr-only">Tag de la crew actual: </span>
+                    <CrewChip as="span" name={crew.name} tag={crew.socialClub.tag} colour={crew.socialClub.color} />
+                  </span>)}
                 {accountStatus && <span className={`dz-stamp dz-stamp--${accountStatus.tone || 'neutral'}`}>{accountStatus.label}</span>}
               </div>
               {nameTime > 0 && <p className="dz-identity__date">Último registro del nombre: <time>{formatDate(nameTime)}</time></p>}
@@ -130,20 +135,18 @@ export default function PlayerDossierFile({
           </div>
         </div>
       </div>
-      {ready && (names.length > 0 || recordedCrews.length > 0) && <details className="dz-history">
-        <summary>Historial de identidad
+      {ready && (names.length > 0 || recordedCrews.length > 0) && <section className="dz-history" aria-labelledby="identity-history-title">
+        <div className="dz-history__heading">
+          <h4 id="identity-history-title">Historial de identidad</h4>
           <span>{names.length} alias · {recordedCrews.length} {recordedCrews.length === 1 ? 'crew' : 'crews'}</span>
-          <span className="dz-history__preview" translate="no">
-            {[...names.slice(0, 2), ...recordedCrews.slice(0, 2)].map(entry => entry.name).join(' / ')}
-          </span>
-        </summary>
+        </div>
         <div className="dz-identity__history">
           {names.length > 0 && <div className="dz-subsection">
-            <h4 className="dz-label">Nombres y alias</h4>
+            <h5 className="dz-label">Nombres y alias</h5>
             <NameList entries={names} />
           </div>}
           {recordedCrews.length > 0 && <div className="dz-subsection dz-subsection--recorded-crews">
-            <h4 className="dz-label">Crews donde participó</h4>
+            <h5 className="dz-label">Crews donde participó</h5>
             <CrewList entries={recordedCrews} />
             {historyLookup.loading && <Skeleton label="Consultando crews registradas…" rows={1} />}
             {historyLookup.failed && <p className="dz-crews__error" role="alert">
@@ -151,7 +154,7 @@ export default function PlayerDossierFile({
             </p>}
           </div>}
         </div>
-      </details>}
+      </section>}
     </section>
 
     {verification}
