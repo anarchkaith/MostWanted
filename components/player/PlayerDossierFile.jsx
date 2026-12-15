@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import Skeleton from '../ui/Skeleton';
 import { publicDataText } from '../../shared/publicDataText.js';
 import PlayerObservations from '../PlayerObservations';
@@ -15,34 +14,6 @@ function crewCreatedAt(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) || date.getUTCFullYear() < 2000
     ? '' : date.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-}
-
-function IdentityScanner() {
-  const canvas = useRef(null);
-  const sweep = useRef(null);
-  useEffect(() => {
-    let disposed = false;
-    let unmount;
-    import('./identityScanner').then(({ mountScanner }) => {
-      if (!disposed) unmount = mountScanner(canvas.current, sweep.current);
-    }).catch(error => console.warn('[ficha] No se pudo iniciar el escáner visual.', error));
-    return () => {
-      disposed = true;
-      unmount?.();
-    };
-  }, []);
-
-  return <>
-    <div className="dz-scan" aria-hidden="true">
-      <svg viewBox="0 0 160 160" fill="none" stroke="currentColor">
-        <circle cx="80" cy="80" r="58" strokeDasharray="1 5.074" strokeWidth="4" />
-        <circle cx="80" cy="80" r="70" strokeDasharray="18 6 80 6" />
-        <path d="M6 26V6h20M134 6h20v20M154 134v20h-20M26 154H6v-20M0 80h20m120 0h20M80 0v20m0 120v20" />
-      </svg>
-      <canvas ref={canvas} width="320" height="320" />
-    </div>
-    <div className="dz-sweep" aria-hidden="true"><span ref={sweep} /></div>
-  </>;
 }
 
 function CrewFact({ label, value, icon: Icon }) {
@@ -157,7 +128,6 @@ export default function PlayerDossierFile({
               </p>}
             </div>}
           </div>
-          {ready && <IdentityScanner />}
         </div>
       </div>
       {ready && (names.length > 0 || recordedCrews.length > 0) && <details className="dz-history">

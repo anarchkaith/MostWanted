@@ -45,22 +45,22 @@
 }
 
 body {
-  background: radial-gradient(ellipse 75% 480px at 15% 0, #6d11134a, transparent),
-    linear-gradient(90deg, #ff605509 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(#ff605509 1px, transparent 1px) 0 0 / 48px 48px, #0a090a;
+  background: radial-gradient(ellipse 80% 500px at 50% 0, #24344055, transparent),
+    linear-gradient(90deg, #bdced508 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(#bdced508 1px, transparent 1px) 0 0 / 48px 48px, #0c1116;
 }
 
-.site-header { border-bottom: 1px solid #602124; }
+.site-header { border-bottom: 1px solid #34424c; }
 .site-header::after {
   height: 2px;
   bottom: -1px;
   background: linear-gradient(90deg, var(--hex-accent) 0 16%, transparent 16% 16.5%, var(--hex-accent) 16.5% 17%, transparent 17% 17.5%, var(--hex-accent) 17.5% 18%, transparent 18%);
 }
 .site-header .site-brand h1 { margin: 0; }
-.site-header .person-search label { color: #efb2ae; margin-bottom: 4px; }
+.site-header .person-search label { color: #bac8d0; margin-bottom: 4px; }
 .person-search__row:focus-within { box-shadow: 0 2px var(--hex-accent); }
 .search-landing__content { border-top: 2px solid var(--hex-accent); padding-top: clamp(20px, 4vw, 40px); }
-.search-landing__content > p { color: #dfccca; }
+.search-landing__content > p { color: #c1cbd0; }
 @media (max-width: 640px) {
   .site-header { gap: 8px; padding-block: 10px; }
   .site-header:has(.person-search):has(.site-user-profile) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -192,7 +192,7 @@ body {
 table:is(.case-table, .mw-cyber-table) { --ac: var(--hex-frame-color, var(--surface-border)); }
 .report-detail__value { border-left-color: var(--hex-frame-color); }
 .case-badge, .rfm-optional { border-color: #ffffff38; background: #ffffff05; }
-.person-search__results { border-color: #663336; border-top: 2px solid var(--hex-accent); background: #130f10fa; backdrop-filter: blur(8px); }
+.person-search__results { border-color: #40515d; border-top: 2px solid var(--hex-accent); background: #141d24fa; backdrop-filter: blur(8px); }
 
 .modal-overlay, .rfm-confirmation-overlay { background: #000000bd; backdrop-filter: blur(5px); }
 .modal-overlay::before { content: none; }
