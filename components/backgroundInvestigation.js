@@ -343,6 +343,14 @@ export async function investigatePlayerBackground(username, knownRid = '') {
     }
   }
   if (reportsUnavailable) warnings.unshift('No pudimos cargar los reportes de este jugador. Inténtalo más tarde.');
+  if (reportsUnavailable && !rid && trimmedUsername) {
+    warnings.push('No pudimos identificar al jugador por nombre. Probá con su RID o intentá nuevamente.');
+  }
+  if (reportInsights?.identityStatus === 'unavailable') {
+    warnings.push('No pudimos consultar el nombre asociado al RID. Intentá nuevamente.');
+  } else if (reportInsights?.identityStatus === 'not_found') {
+    warnings.push('No se encontró un nombre confirmado para este RID.');
+  }
   const profile = mergePlayerProfile({ username: trimmedUsername, rid, profile: currentProfile, reportInsights });
   if (!rid && !reportInsights) warnings.push('Sin antecedentes disponibles. Puedes registrar el jugador y aportar los datos que conozcas.');
   return {

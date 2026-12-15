@@ -81,14 +81,21 @@ async function enrichPlayerWithRid(player, { rid = '', username = '', socialClub
   }
   if (!/^\d+$/.test(normalizedRid)) return player;
 
-  const scCache = await fetchScCacheAliases({ rid: normalizedRid });
-  const names = mergeNameEntries(player?.names || [], scCache.names || [], account ? [account.name] : []);
+  const needsIdentity = !cleanName;
+  const [scCache, identityResult] = await Promise.all([
+    fetchScCacheAliases({ rid: normalizedRid }),
+    needsIdentity ? socialClub.getPlayerIdentity({ rid: normalizedRid }) : null,
+  ]);
+  const resolvedName = identityResult?.payload?.identity?.name || '';
+  const names = mergeNameEntries(player?.names || [], scCache.names || [], account ? [account.name] : [], resolvedName ? [resolvedName] : []);
   const avatars = mergeAvatarUrls(player?.avatars || [], buildScAvatarCandidates(normalizedRid));
   if (!player && names.length === 0 && avatars.length === 0) return null;
 
   return {
     ...(player || {}),
     rid: normalizedRid,
+    ...(resolvedName ? { currentName: resolvedName } : {}),
+    ...(needsIdentity && !resolvedName ? { identityStatus: identityResult.status === 200 ? 'not_found' : 'unavailable' } : {}),
     names,
     avatars,
   };

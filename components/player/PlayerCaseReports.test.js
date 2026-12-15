@@ -91,7 +91,8 @@ test('player dossier shows current avatars but not historical report avatars', (
   }));
   assert.match(html, /https:\/\/images\.test\/current\.png/);
   assert.ok(html.indexOf('Avatares del jugador') < html.indexOf('dz-identity__player'));
-  assert.doesNotMatch(html, /historical\.png|Avatares anteriores/);
+  assert.equal((html.match(/class="pbp-current__avatar"/g) || []).length, 1);
+  assert.doesNotMatch(html, /historical\.png|Avatares anteriores|Avatares actuales/);
 });
 
 test('dossier keeps current crew separate from recorded crews and actions near identity', () => {

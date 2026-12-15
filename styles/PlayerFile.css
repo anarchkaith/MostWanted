@@ -303,29 +303,19 @@
   margin-top: 0;
 }
 
-.dz-file .dz-identity__media .pbp-current__label {
-  margin: 0 0 10px;
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dz-muted);
-  border: 0;
-  background: none;
-  padding: 0;
-}
-
 .dz-file .dz-identity__media .pbp-current__avatars {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  width: 100%;
-  max-width: 266px;
+  width: max-content;
+  max-width: min(100%, 266px);
   margin-top: 0;
 }
 
 .dz-file .pbp-current__avatar {
   display: block;
-  width: 100%;
+  width: 130px;
+  flex: 0 1 130px;
   padding: 0;
   margin: 0;
   border: 1px solid #66504b;
@@ -353,8 +343,8 @@
 }
 
 .dz-file .dz-identity__media .pbp-avatar-placeholder {
-  width: 100%;
-  max-width: 220px;
+  width: 220px;
+  max-width: 100%;
   border-color: #66504b;
   background: #1d1b1a;
 }
@@ -729,12 +719,16 @@
 
 @media (min-width: 700px) {
   .dz-identity__body--with-media {
-    grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
     align-items: start;
   }
 
   .dz-identity__media {
     padding-right: 24px;
     border-right: 1px solid #51423d;
+  }
+
+  .dz-identity__media--loading {
+    width: 155px;
   }
 }

@@ -106,6 +106,31 @@ test('career responses are cached until the TTL expires', async () => {
   assert.equal(calls, 2);
 });
 
+test('RID identity uses only a matching upstream ID and shares the career cache', async () => {
+  let calls = 0;
+  const proxy = createSocialClubProxy({
+    logger: silentLogger,
+    fetchImpl: async url => {
+      calls++;
+      const rid = new URL(url).searchParams.get('id');
+      return jsonResponse({
+        player: { rockstarId: rid === '123' ? 123 : 999, nickname: 'Player' },
+        hasCareer: false, rows: [],
+      });
+    },
+  });
+  assert.deepEqual((await proxy.getPlayerIdentity({ rid: '123' })).payload.identity, { rid: '123', name: 'Player' });
+  assert.equal((await proxy.getCareer({ rid: '123' })).payload.nickname, 'Player');
+  assert.equal(calls, 1);
+  assert.equal((await proxy.getPlayerIdentity({ rid: '456' })).payload.identity, null);
+  assert.equal((await proxy.getPlayerIdentity({ rid: 'bad' })).status, 400);
+});
+
+test('RID identity reports upstream failures instead of inventing a name', async () => {
+  const proxy = createSocialClubProxy({ logger: silentLogger, fetchImpl: async () => jsonResponse({}, false) });
+  assert.equal((await proxy.getPlayerIdentity({ rid: '123' })).status, 502);
+});
+
 test('career requests use the selected platform and cache it separately', async () => {
   const calls = [];
   const fetchImpl = async url => {

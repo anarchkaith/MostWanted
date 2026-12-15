@@ -173,6 +173,56 @@ test('public lookup returns sc-cache names and avatars without WordPress reports
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('RID lookups use verified career identity without inventing a name history date', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const socialClub = { async getPlayerIdentity({ rid }) {
+    calls.push(rid);
+    return { status: 200, payload: { ok: true, identity: { rid, name: 'Player' } } };
+  } };
+  globalThis.fetch = async url => {
+    const href = String(url);
+    if (href.startsWith('https://sc-cache.com/r/')) return new Response(null, { status: 404 });
+    if (href.includes('player-insights')) return Response.json({ ok: true, player: {
+      rid: '123', username: 'OldName', lastReportAt: '2026-01-01',
+    } });
+    throw new Error(`Unexpected request: ${href}`);
+  };
+  try {
+    const direct = await readPublicPlayerProfile({ rid: '123', socialClub });
+    const archived = await accessReportData({ config, rid: '123', socialClub, logger });
+    for (const player of [direct.player, archived.payload.player]) {
+      assert.equal(player.currentName, 'Player');
+      assert.equal(player.rid, '123');
+      assert.deepEqual(player.names, [{ name: 'Player', time: 0 }]);
+      assert.equal(player.avatars.length, 2);
+    }
+    assert.equal(archived.payload.player.username, 'OldName');
+    assert.equal(archived.payload.player.lastReportAt, '2026-01-01');
+    assert.deepEqual(calls, ['123', '123']);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('RID lookup keeps available data and exposes unavailable identity', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).startsWith('https://sc-cache.com/r/')) return Response.json([{ name: 'OldName', time: 123 }]);
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    for (const [result, status] of [
+      [{ status: 502, payload: { ok: false } }, 'unavailable'],
+      [{ status: 200, payload: { ok: true, identity: null } }, 'not_found'],
+    ]) {
+      const socialClub = { async getPlayerIdentity() { return result; } };
+      const { player } = await readPublicPlayerProfile({ rid: '123', socialClub });
+      assert.equal(player.currentName, undefined);
+      assert.equal(player.identityStatus, status);
+      assert.deepEqual(player.names, [{ name: 'OldName', time: 123 }]);
+    }
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('username lookups fall back to an exact Social Club match when sc-cache has no RID', async () => {
   const originalFetch = globalThis.fetch;
   const socialClub = { async searchPlayers() { return { status: 200, payload: { accounts: [

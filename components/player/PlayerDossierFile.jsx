@@ -79,8 +79,9 @@ export default function PlayerDossierFile({
 }) {
   const ready = Boolean(investigation);
   const showHistory = ready || !error;
-  const playerName = investigation?.nombre || username || `RID ${rid}`;
-  const socialClubName = playerName === `RID ${investigation?.rid || rid}` ? username : playerName;
+  const resolvedName = investigation?.nombre || username;
+  const socialClubName = resolvedName === `RID ${investigation?.rid || rid}` ? '' : resolvedName;
+  const playerName = socialClubName || (isLoading || (!ready && !error) ? 'Buscando nombre…' : 'Nombre no disponible');
   const accountStatus = investigation?.accountStatus;
   const loadingIdentity = isLoading || (!ready && !error);
 
@@ -96,10 +97,10 @@ export default function PlayerDossierFile({
           <span className="dz-id-card__type">Identificación</span>
         </div>
         <div className={`dz-identity__body${loadingIdentity || ready ? ' dz-identity__body--with-media' : ''}`}>
-          {(loadingIdentity || ready) && <aside className="dz-identity__media" aria-label="Avatares del jugador">
+          {(loadingIdentity || ready) && <aside className={`dz-identity__media${loadingIdentity ? ' dz-identity__media--loading' : ''}`} aria-label="Avatares del jugador">
             {loadingIdentity
               ? <Skeleton label="Cargando avatares…" rows={2} />
-              : investigation && <CurrentPlayerAvatars key={`${investigation.rid}:${investigation.nombre}`} investigation={investigation} onOpen={onOpenAvatar} label="Avatares actuales" />}
+              : investigation && <CurrentPlayerAvatars key={`${investigation.rid}:${investigation.nombre}`} investigation={investigation} onOpen={onOpenAvatar} showLabel={false} />}
           </aside>}
           <div className="dz-identity__main">
             <div className="dz-identity__name">

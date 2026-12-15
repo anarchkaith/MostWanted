@@ -135,6 +135,39 @@ export function createSocialClubProxy({ fetchImpl = fetch, logger = console, now
     }
   }
 
+  async function loadCareer(rid, platform, section) {
+    return cached(`career:${section}:${platform}:${rid}`, CAREER_TTL_MS, async () => {
+      const body = await getJson('career', { platform, section, id: rid });
+      if (!body || !Array.isArray(body.rows)) throw new Error('invalid_socialclub_career_response');
+      const nickname = String(body.player?.nickname ?? '');
+      return {
+        identity: String(body.player?.rockstarId ?? '') === rid && NAME_PATTERN.test(nickname)
+          ? { rid, name: nickname } : null,
+        payload: {
+          ok: true,
+          hasCareer: body.hasCareer === true,
+          nickname,
+          categories: Array.isArray(body.categories)
+            ? body.categories.map(toCareerCategory).filter(Boolean)
+            : [],
+          rows: body.rows.filter(isCareerRow).map(toCareerRow),
+        },
+      };
+    });
+  }
+
+  async function getPlayerIdentity({ rid }) {
+    if (typeof rid !== 'string' || !RID_PATTERN.test(rid)) {
+      return { status: 400, payload: { ok: false, error: 'Indica un RID válido.' } };
+    }
+    try {
+      const { identity } = await loadCareer(rid, DEFAULT_CAREER_PLATFORM, 'overview');
+      return { status: 200, payload: { ok: true, identity } };
+    } catch (error) {
+      return fail(error, '[reports] No se pudo consultar la identidad por RID.');
+    }
+  }
+
   async function getCareer({ rid, platform = DEFAULT_CAREER_PLATFORM, section = 'overview' }) {
     const cleanRid = typeof rid === 'string' ? rid.trim() : '';
     if (!RID_PATTERN.test(cleanRid)) {
@@ -148,24 +181,12 @@ export function createSocialClubProxy({ fetchImpl = fetch, logger = console, now
       return { status: 400, payload: { ok: false, error: 'Sección no soportada.' } };
     }
     try {
-      const payload = await cached(`career:${section}:${cleanPlatform}:${cleanRid}`, CAREER_TTL_MS, async () => {
-        const body = await getJson('career', { platform: cleanPlatform, section, id: cleanRid });
-        if (!body || !Array.isArray(body.rows)) throw new Error('invalid_socialclub_career_response');
-        return {
-          ok: true,
-          hasCareer: body.hasCareer === true,
-          nickname: String(body.player?.nickname ?? ''),
-          categories: Array.isArray(body.categories)
-            ? body.categories.map(toCareerCategory).filter(Boolean)
-            : [],
-          rows: body.rows.filter(isCareerRow).map(toCareerRow),
-        };
-      });
+      const { payload } = await loadCareer(cleanRid, cleanPlatform, section);
       return { status: 200, payload };
     } catch (error) {
       return fail(error, '[reports] No se pudo consultar la carrera en Social Club.');
     }
   }
 
-  return { searchPlayers, getCareer, platforms: [...CAREER_PLATFORMS] };
+  return { searchPlayers, getCareer, getPlayerIdentity, platforms: [...CAREER_PLATFORMS] };
 }

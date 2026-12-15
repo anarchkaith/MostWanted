@@ -112,6 +112,19 @@ test('combines current SC identity with archived and reported values without hid
   assert.equal(new Date(result.historicalAvatars[0].time * 1000).getDate(), 1, 'date-only reports retain their local calendar day');
 });
 
+test('verified RID identity takes precedence over archived names without acquiring the report date', () => {
+  const result = mergePlayerProfile({
+    rid: '123',
+    reportInsights: {
+      username: 'OldName', currentName: 'Player', lastReportAt: '2026-01-01',
+      names: [{ name: 'OldName', time: 100 }, { name: 'Player', time: 0 }],
+    },
+  });
+  assert.equal(result.name, 'Player');
+  assert.equal(result.nameHistory.find(entry => entry.name === 'Player').time, 0);
+  assert.ok(result.nameHistory.find(entry => entry.name === 'OldName').time > 100);
+});
+
 test('completing player data refreshes automatic aliases, preserves report edits and ignores other identities', () => {
   const values = { nickname: 'Known', rid: '', aliases: 'ManualAlias', crews: '', avatar1: 'https://images.test/manual.png', reason: 'New evidence' };
   const player = {

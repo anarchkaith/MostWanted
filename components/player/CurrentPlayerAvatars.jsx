@@ -4,11 +4,11 @@ import Skeleton from '../ui/Skeleton';
 import { isRockstarPlayerAvatar } from '../../src/services/playerAvatars';
 import { createPlayerAvatarSlots, playerAvatarReducer, visiblePlayerAvatarSlots } from '../../src/services/playerAvatarState';
 
-export default function CurrentPlayerAvatars({ investigation, onOpen, label }) {
+export default function CurrentPlayerAvatars({ investigation, onOpen, label, showLabel = true }) {
   const [slots, dispatch] = useReducer(playerAvatarReducer, investigation.avatares || [], createPlayerAvatarSlots);
   const visible = visiblePlayerAvatarSlots(slots);
   return <div className="pbp-current-photos">
-      <div className="pbp-current__label">{label || (investigation.rid ? 'Avatares actuales' : 'Avatares archivados')}</div>
+      {showLabel && <div className="pbp-current__label">{label || (investigation.rid ? 'Avatares actuales' : 'Avatares archivados')}</div>}
       {visible.length > 0 ? <div className="pbp-current__avatars">
         {visible.map(slot => (
           <button type="button" key={slot.index} className="pbp-current__avatar" aria-label={`Ampliar avatar ${slot.index + 1}`}

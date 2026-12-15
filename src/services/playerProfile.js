@@ -67,6 +67,7 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     addAvatar(report.avatar2, time, source);
   }
   const current = 'Perfil del jugador';
+  addName(reportInsights?.currentName, 0, current);
   addName(profile?.name, profile?.lastSeenUnix, current);
   for (const entry of list(profile?.nameHistory)) addName(entry?.name, entry?.time, current);
   for (const alias of list(profile?.aliases)) addName(alias, 0, current);
@@ -92,7 +93,7 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     });
   }
   return {
-    name: profile?.name || reportInsights?.username || username || `RID ${rid}`,
+    name: reportInsights?.currentName || profile?.name || reportInsights?.username || username || `RID ${rid}`,
     aliases: [...new Set(nameHistory.map(entry => entry.name))],
     nameHistory,
     crews: [...new Set(crewHistory.map(entry => entry.name))],
