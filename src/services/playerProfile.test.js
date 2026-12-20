@@ -68,6 +68,14 @@ test('enriches recorded crews without changing current status or report observat
 
 const LEGACY_SC_AVATAR = 'https://prod.cloud.rockstargames.com/members/sc/6266/298932732/publish/gta5/mpchars/0.png';
 
+test('uses a manual name only when no confirmed name is available', () => {
+  const manual = mergePlayerProfile({ rid: '123', reportInsights: { manualName: 'Player' } });
+  assert.equal(manual.name, 'Player');
+  assert.equal(manual.nameHistory[0].time, 0);
+  assert.equal(manual.nameHistory[0].source, 'Nombre ingresado manualmente');
+  assert.equal(mergePlayerProfile({ reportInsights: { manualName: 'Player', currentName: 'Verified' } }).name, 'Verified');
+});
+
 test('recognizes legacy Rockstar portrait images without altering evidence or unrelated archived images', () => {
   assert.equal(isRockstarPlayerAvatar(LEGACY_SC_AVATAR), true);
   assert.equal(isRockstarPlayerAvatar(`${LEGACY_SC_AVATAR.replace('0.png', '1.png')}?v=2`), true);

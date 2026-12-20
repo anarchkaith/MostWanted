@@ -25,6 +25,14 @@ function mw_player_manual_aliases($player_post_id) {
     }));
 }
 
+function mw_player_manual_name($player_post_id) {
+    return mw_str(mw_player_overrides($player_post_id)['manualName'] ?? '');
+}
+
+function mw_player_manual_crew($player_post_id) {
+    return mw_str(mw_player_overrides($player_post_id)['manualCrew'] ?? '');
+}
+
 function mw_player_active_crew_override($player_post_id) {
     $overrides = mw_player_overrides($player_post_id);
     return array_key_exists('activeCrew', $overrides) ? mw_str($overrides['activeCrew']) : null;
@@ -46,10 +54,27 @@ function mw_can_edit_player_actor($actor) {
 }
 
 function mw_prepare_player_edit($player_post_id, $input) {
-    if (!is_array($input) || array_diff(array_keys($input), ['aliases', 'activeCrew'])) {
+    if (!is_array($input) || array_diff(array_keys($input), ['aliases', 'activeCrew', 'manualName', 'manualCrew'])) {
         return new WP_Error('mw_player_edit', 'Campos de edicion invalidos.', ['status' => 400]);
     }
     $overrides = mw_player_overrides($player_post_id);
+
+    if (array_key_exists('manualName', $input)) {
+        $name = is_string($input['manualName']) ? trim($input['manualName']) : null;
+        if ($name === null || ($name !== '' && !preg_match('/^[A-Za-z0-9_-]{1,32}$/D', $name))) {
+            return new WP_Error('mw_player_edit', 'Nombre de jugador invalido.', ['status' => 400]);
+        }
+        $overrides['manualName'] = $name;
+    }
+
+    if (array_key_exists('manualCrew', $input)) {
+        $crew = is_string($input['manualCrew']) ? trim($input['manualCrew']) : null;
+        if ($crew === null || mb_strlen($crew) > 100 || ($crew !== ''
+            && (!preg_match('/[a-z0-9]/i', $crew) || preg_match('/[\x00-\x1f\x7f<>\/\\\\]/', $crew)))) {
+            return new WP_Error('mw_player_edit', 'Nombre de crew invalido.', ['status' => 400]);
+        }
+        $overrides['manualCrew'] = $crew;
+    }
 
     if (array_key_exists('aliases', $input)) {
         if (!is_array($input['aliases']) || count($input['aliases']) > MW_PLAYER_MANUAL_ALIAS_LIMIT) {
@@ -102,21 +127,73 @@ function mw_rest_player_edit($request) {
 
     $identity = is_array($payload['identity'] ?? null) ? $payload['identity'] : [];
     $username = mw_str($identity['username'] ?? '');
-    $rid = mw_int_or_null($identity['rid'] ?? '');
+    $rid_raw = (string) ($identity['rid'] ?? '');
+    if ($rid_raw !== '' && (!preg_match('/^[1-9]\d*$/D', $rid_raw)
+        || strlen($rid_raw) > strlen((string) PHP_INT_MAX)
+        || (strlen($rid_raw) === strlen((string) PHP_INT_MAX) && strcmp($rid_raw, (string) PHP_INT_MAX) > 0))) {
+        return mw_player_edit_response(['ok' => false, 'error' => 'RID inválido.'], 400);
+    }
+    $rid = mw_int_or_null($rid_raw);
     if ($username === '' && $rid === null) {
         return mw_player_edit_response(['ok' => false, 'error' => 'Debes enviar username o rid.'], 400);
     }
 
-    $player_post_id = mw_find_player_post($username, $rid, '');
+    $player_post_id = $rid !== null ? mw_find_player_post('', $rid, '') : mw_find_player_post($username, null, '');
+    $name = $payload['changes']['manualName'] ?? null;
+    $manual_crew = $payload['changes']['manualCrew'] ?? null;
+    if (is_string($manual_crew) && trim($manual_crew) !== '' && $rid === null) {
+        return mw_player_edit_response(['ok' => false, 'error' => 'Una crew manual requiere un RID.'], 400);
+    }
+    if (is_string($name) && trim($name) !== '') {
+        if ($rid === null || !preg_match('/^[A-Za-z0-9_-]{1,32}$/D', trim($name))) {
+            return mw_player_edit_response(['ok' => false, 'error' => 'Un nombre manual requiere un RID y un nombre válido.'], 400);
+        }
+        foreach ([
+            ['meta_key' => '_mw_nickname_normalized', 'meta_value' => mb_strtolower(trim($name))],
+            ['meta_key' => '_mw_manual_name_normalized', 'meta_value' => mb_strtolower(trim($name))],
+            ['meta_key' => '_mw_aliases', 'meta_value' => '"' . trim($name) . '"', 'meta_compare' => 'LIKE'],
+        ] as $query) {
+            $matches = get_posts(array_merge([
+                'post_type' => 'mw_player', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids',
+            ], $query));
+            foreach ($matches as $match) {
+                if (intval($match) !== intval($player_post_id)) {
+                    return mw_player_edit_response(['ok' => false, 'error' => 'Ese nombre ya pertenece a otra ficha. Revisá la identidad antes de continuar.'], 409);
+                }
+            }
+        }
+    }
     if ($player_post_id <= 0) {
-        return mw_player_edit_response(['ok' => false, 'error' => 'Jugador no disponible.'], 404);
+        if ($rid === null || ((!is_string($name) || trim($name) === '') && (!is_string($manual_crew) || trim($manual_crew) === ''))) {
+            return mw_player_edit_response(['ok' => false, 'error' => 'Para crear la ficha indicá un RID y un nombre o crew.'], 400);
+        }
+        $validation = mw_prepare_player_edit(0, $payload['changes']);
+        if (is_wp_error($validation)) return mw_player_edit_response(['ok' => false, 'error' => $validation->get_error_message()], 400);
+        $player_post_id = wp_insert_post([
+            'post_type' => 'mw_player', 'post_status' => 'publish',
+            'post_title' => mw_build_player_display_title(is_string($name) ? trim($name) : '', $rid),
+        ], true);
+        if (is_wp_error($player_post_id)) return mw_player_edit_response(['ok' => false, 'error' => 'No se pudo crear la ficha.'], 500);
+        if (update_post_meta($player_post_id, '_mw_rid', strval($rid)) === false) {
+            return mw_player_edit_response(['ok' => false, 'error' => 'No se pudo guardar el RID de la ficha.'], 500);
+        }
     }
 
     $overrides = mw_prepare_player_edit($player_post_id, $payload['changes'] ?? null);
     if (is_wp_error($overrides)) {
         return mw_player_edit_response(['ok' => false, 'error' => $overrides->get_error_message()], 400);
     }
-    update_post_meta($player_post_id, '_mw_player_overrides', $overrides);
+    $saved = update_post_meta($player_post_id, '_mw_player_overrides', $overrides);
+    if ($saved === false && mw_player_overrides($player_post_id) !== $overrides) {
+        return mw_player_edit_response(['ok' => false, 'error' => 'No se pudieron guardar los cambios.'], 500);
+    }
+    if (array_key_exists('manualName', $overrides)) {
+        $normalized = mb_strtolower($overrides['manualName']);
+        $saved_name = update_post_meta($player_post_id, '_mw_manual_name_normalized', $normalized);
+        if ($saved_name === false && get_post_meta($player_post_id, '_mw_manual_name_normalized', true) !== $normalized) {
+            return mw_player_edit_response(['ok' => false, 'error' => 'No se pudo actualizar la búsqueda por nombre.'], 500);
+        }
+    }
 
     return mw_player_edit_response([
         'ok' => true,

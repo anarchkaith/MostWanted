@@ -4,13 +4,13 @@ import { canViewPrivateAccounts } from '../../../shared/auth/accountAdmin.js';
 
 const ALIAS_LIMIT = 30;
 const ALIAS_MAX_LENGTH = 64;
-const CHANGE_KEYS = ['aliases', 'activeCrew'];
+const CHANGE_KEYS = ['aliases', 'activeCrew', 'manualName', 'manualCrew'];
 
 function normalizeIdentity(identity) {
   if (!identity || typeof identity !== 'object' || Array.isArray(identity)) return null;
   const username = typeof identity.username === 'string' ? identity.username.trim() : '';
   const rid = identity.rid === undefined || identity.rid === null ? '' : String(identity.rid).trim();
-  if (rid && !/^\d+$/.test(rid)) return null;
+  if (rid && (!/^[1-9]\d{0,18}$/.test(rid) || BigInt(rid) > 9223372036854775807n)) return null;
   if (!username && !rid) return null;
   return { username, rid };
 }
@@ -18,7 +18,12 @@ function normalizeIdentity(identity) {
 function validateChanges(changes) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return null;
   if (Object.keys(changes).some(key => !CHANGE_KEYS.includes(key))) return null;
-  if (!('aliases' in changes) && !('activeCrew' in changes)) return null;
+  if (!Object.keys(changes).length) return null;
+  if ('manualName' in changes && (typeof changes.manualName !== 'string'
+    || (changes.manualName.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(changes.manualName.trim())))) return null;
+  if ('manualCrew' in changes && (typeof changes.manualCrew !== 'string'
+    || changes.manualCrew.trim().length > 100
+    || (changes.manualCrew.trim() && (!/[a-z0-9]/i.test(changes.manualCrew) || /[\x00-\x1f\x7f<>/\\]/.test(changes.manualCrew))))) return null;
   if ('aliases' in changes) {
     if (!Array.isArray(changes.aliases) || changes.aliases.length > ALIAS_LIMIT) return null;
     if (changes.aliases.some(alias => typeof alias !== 'string' || !alias.trim() || alias.trim().length > ALIAS_MAX_LENGTH)) return null;
@@ -55,7 +60,7 @@ export async function editPlayer({ config, user, body, logger = console }) {
     return { status: 200, payload: { ok: true, player: data.player } };
   } catch (error) {
     logger.error('[reports] No se pudo editar el jugador.', { status: error.status || 0, message: error.message });
-    const status = [400, 403, 404].includes(error.status) ? error.status : 502;
-    return { status, payload: { ok: false, error: status !== 502 ? error.details : 'No se pudo guardar el jugador. Comprueba la conexión y el plugin WordPress 0.7.6 o posterior.' } };
+    const status = [400, 403, 404, 409].includes(error.status) ? error.status : 502;
+    return { status, payload: { ok: false, error: status !== 502 ? error.details : 'No se pudo guardar el jugador. Comprueba la conexión y el plugin WordPress 0.7.8 o posterior.' } };
   }
 }

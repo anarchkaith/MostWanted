@@ -79,9 +79,9 @@ function mw_rest_search($request) {
                     $item = mw_map_report_item($id);
                 } else {
                     $item = [
-                        'nickname' => mw_str(get_post_meta($id, '_mw_nickname', true)),
+                        'nickname' => mw_str(get_post_meta($id, '_mw_nickname', true)) ?: mw_player_manual_name($id),
                         'rid' => mw_str(get_post_meta($id, '_mw_rid', true)),
-                        'aliases' => mw_safe_meta_array($id, '_mw_aliases'),
+                        'aliases' => array_merge(mw_safe_meta_array($id, '_mw_aliases'), array_filter([mw_player_manual_name($id)])),
                         'crews' => mw_safe_meta_array($id, '_mw_crews_data'),
                         'aiSummary' => mw_safe_meta_array($id, '_mw_ai_summary'),
                     ];

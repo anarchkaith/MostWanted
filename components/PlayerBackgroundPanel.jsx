@@ -59,7 +59,7 @@ export default function PlayerBackgroundPanel({
           && typeof crewDetails.data === 'object' && !Array.isArray(crewDetails.data);
         setCrewLookup({
           key: crewLookupKey,
-          status: !account ? 'not-found' : crew && !hasDetails && detailsStatus !== 'not_found' ? 'details-error' : 'ready',
+          status: !account || !crew ? 'not-found' : !hasDetails && detailsStatus !== 'not_found' ? 'details-error' : 'ready',
           crew: crew ? { ...crew, details: hasDetails ? crewDetails.data : null } : null,
           detailsStatus,
           error: '',
@@ -149,8 +149,8 @@ export default function PlayerBackgroundPanel({
             {investigation.warnings.map(warning => <WarningNotice key={`${investigation.timestamp}-${warning}`} error={warning} />)}
           </div>}
 
-          {canEditPlayers && investigation?.reportInsights && <PlayerInsightsEditor
-            insights={investigation.reportInsights} username={username} rid={rid} onSaved={reload} />}
+          {canEditPlayers && investigation && (investigation.reportInsights || investigation.rid || rid) && <PlayerInsightsEditor
+            insights={investigation.reportInsights} username={username} rid={investigation.rid || rid} onSaved={reload} />}
 
           {variant === 'dossier' && <PlayerDossierFile investigation={investigation} username={username} rid={rid} isLoading={isLoading} error={error}
             names={otherNameEntries} crews={crewEntries}

@@ -52,6 +52,7 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
   const archive = '';
   for (const entry of list(reportInsights?.names)) addName(typeof entry === 'string' ? entry : entry?.name, entry?.time, archive);
   for (const entry of list(reportInsights?.aliases)) addName(typeof entry === 'string' ? entry : entry?.alias || entry?.name, entry?.time, archive);
+  addName(reportInsights?.manualName, 0, 'Nombre ingresado manualmente');
   addName(reportInsights?.username, reportInsights?.lastReportAt, archive);
   for (const crew of list(reportInsights?.crews)) addCrew(crew, 0, archive);
   for (const crew of list(reportInsights?.crewHistory)) addCrew(crew, crew?.lastSeen || crew?.time, archive);
@@ -93,7 +94,7 @@ export function mergePlayerProfile({ username = '', rid = '', profile = null, re
     });
   }
   return {
-    name: reportInsights?.currentName || profile?.name || reportInsights?.username || username || `RID ${rid}`,
+    name: reportInsights?.currentName || profile?.name || reportInsights?.manualName || reportInsights?.username || username || `RID ${rid}`,
     aliases: [...new Set(nameHistory.map(entry => entry.name))],
     nameHistory,
     crews: [...new Set(crewHistory.map(entry => entry.name))],

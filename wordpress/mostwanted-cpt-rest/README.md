@@ -4,6 +4,8 @@ Plugin WordPress para registrar CPT de jugadores/reportes y exponer endpoints RE
 
 ## 1) Instalacion rapida
 
+Version 0.7.8: la administradora puede asignar un nombre o crew manual a un RID, incluso sin reportes. Son asociaciones sin verificar y pueden eliminarse; el nombre no reemplaza uno confirmado y se rechazan asociaciones con otras fichas. El nombre permite encontrar la ficha por nombre o RID. Desplegar el plugin, backend y frontend juntos. Una búsqueda de nombre desconocido y la consulta automática de crews siguen dependiendo de proveedores externos disponibles.
+
 Version 0.7.7: los votos usan una identidad de navegador firmada por el backend, no la IP del servidor intermediario. El plugin exige esa identidad en la ruta protegida y confirma la version del contrato; actualizaciones concurrentes devuelven 409 sin sobrescribir votos. Los votos anteriores se conservan, pero no es posible separar los que quedaron asociados a la misma IP del intermediario. Desplegar plugin, backend y frontend juntos.
 
 Version 0.7.6: añade ediciones manuales de antecedentes del jugador, solo para la administradora. `POST /players/edit` guarda en `_mw_player_overrides` alias manuales (hasta 30) y el crew activo elegido entre los crews conocidos (o ninguno). Las sincronizaciones de reportes no tocan esos datos ni el historial automático de crews. `player-insights` devuelve `manualAliases` y aplica el crew activo manual. Desplegar frontend, backend y plugin juntos; sin 0.7.6 el endpoint responde 404 y la edición falla explícitamente.

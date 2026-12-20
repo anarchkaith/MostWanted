@@ -9,14 +9,19 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
   const [aliases, setAliases] = useState([]);
   const [draft, setDraft] = useState('');
   const [activeCrew, setActiveCrew] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualCrew, setManualCrew] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState(null);
 
   const crews = insights?.crews || [];
+  const hasArchive = Array.isArray(insights?.manualAliases);
 
   const startEditing = () => {
     setAliases(insights?.manualAliases || []);
     setActiveCrew(insights?.activeCrew || '');
+    setManualName(insights?.manualName || '');
+    setManualCrew(insights?.manualCrew || '');
     setDraft('');
     setError(null);
     setIsEditing(true);
@@ -34,13 +39,30 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
   };
 
   const save = async () => {
+    if (!hasArchive && !manualName.trim() && !manualCrew.trim()) {
+      setError('Ingresá un nombre o una crew para guardar la ficha.');
+      return;
+    }
+    if (manualName.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(manualName.trim())) {
+      setError('Ingresá un nombre válido: hasta 32 letras, números, guiones o guiones bajos.');
+      return;
+    }
+    if (manualCrew.trim() && (!/[a-z0-9]/i.test(manualCrew) || /[\x00-\x1f\x7f<>/\\]/.test(manualCrew))) {
+      setError('Ingresá el nombre de la crew, sin enlaces ni caracteres especiales.');
+      return;
+    }
     setIsSaving(true);
     setError(null);
     try {
       await savePlayerInsightsEdit({
         username: insights?.username || username,
         rid: rid || insights?.rid || '',
-        changes: { aliases, activeCrew },
+        changes: {
+          ...(hasArchive ? { aliases, activeCrew, manualName: manualName.trim(), manualCrew: manualCrew.trim() } : {
+            ...(manualName.trim() ? { manualName: manualName.trim() } : {}),
+            ...(manualCrew.trim() ? { manualCrew: manualCrew.trim() } : {}),
+          }),
+        },
       });
       setIsEditing(false);
       onSaved?.();
@@ -58,6 +80,16 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
   }
 
   return <form className="pbp-editor" onSubmit={event => { event.preventDefault(); save(); }}>
+    <label className="pbp-current__label" htmlFor="pbp-manual-name">Nombre ingresado manualmente</label>
+    <input id="pbp-manual-name" type="text" value={manualName} maxLength={32}
+      onChange={event => setManualName(event.target.value)} />
+    <p>Se usa si no hay un nombre confirmado por el perfil. Verificá que corresponda al RID.</p>
+    <label className="pbp-current__label" htmlFor="pbp-manual-crew">Crew indicada manualmente</label>
+    <input id="pbp-manual-crew" type="text" value={manualCrew} maxLength={100} placeholder="Nombre de la crew"
+      onChange={event => setManualCrew(event.target.value)} />
+    <p>Se mostrará como dato sin verificar. Para quitarla, dejá este campo vacío.</p>
+    {!hasArchive && <p>Los alias y la crew activa guardados no están disponibles en esta consulta. No se modificarán.</p>}
+    {hasArchive && <>
     <div className="pbp-current__label">Alias manuales</div>
     <div className="pbp-current__crews">
       {aliases.map(alias => <span key={alias} className="pbp-chip">
@@ -77,6 +109,7 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
       <option value="">Sin crew activo</option>
       {crews.map(crew => <option key={crew} value={crew}>{crew}</option>)}
     </select>
+    </>}
 
     {error && <p className="pbp-status pbp-status--error" role="alert">{error}</p>}
     <div className="pbp-editor__row">

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MostWanted CPT + REST
  * Description: CPT de jugadores/reportes y API REST para ingesta y consulta desde MostWanted.
- * Version: 0.7.7
+ * Version: 0.7.8
  * Author: KaithHacks
  */
 
@@ -516,8 +516,10 @@ function mw_find_player_post($nickname, $rid, $player_id) {
     if ($nickname_normalized !== '') {
         $queries = [
             ['meta_key' => '_mw_nickname_normalized', 'meta_value' => $nickname_normalized],
+            ['meta_key' => '_mw_manual_name_normalized', 'meta_value' => $nickname_normalized],
             ['meta_key' => '_mw_aliases', 'meta_value' => '"' . mw_str($nickname) . '"', 'meta_compare' => 'LIKE'],
         ];
+        $candidates = [];
         foreach ($queries as $query) {
             $posts = get_posts(array_merge([
                 'post_type' => 'mw_player',
@@ -531,10 +533,11 @@ function mw_find_player_post($nickname, $rid, $player_id) {
                     'playerId' => get_post_meta($candidate, '_mw_player_id', true),
                 ]);
                 if ($rid === null || $candidate_rid === null || $candidate_rid === $rid) {
-                    return intval($candidate);
+                    $candidates[intval($candidate)] = true;
                 }
             }
         }
+        if (count($candidates) === 1) return intval(array_key_first($candidates));
     }
 
     return 0;
@@ -1556,6 +1559,8 @@ function mw_build_player_insights($player_post_id) {
 
     return [
         'username' => $item['nickname'],
+        'manualName' => mw_player_manual_name($player_post_id),
+        'manualCrew' => mw_player_manual_crew($player_post_id),
         'rid' => $item['rid'],
         'reportCount' => $item['totalReports'],
         'aiSummary' => $item['aiSummary'],
@@ -1580,7 +1585,7 @@ function mw_rest_player_insights($request) {
         return new WP_REST_Response(['ok' => false, 'error' => 'Debes enviar username o rid.'], 400);
     }
 
-    $player_post_id = mw_find_player_post($username, mw_int_or_null($rid), '');
+    $player_post_id = mw_find_player_post($rid !== '' ? '' : $username, mw_int_or_null($rid), '');
     if ($player_post_id <= 0) {
         return new WP_REST_Response(['ok' => true, 'found' => false, 'player' => null], 200);
     }

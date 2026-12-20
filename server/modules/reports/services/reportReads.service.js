@@ -59,6 +59,8 @@ function publicPlayerInsights(player, rid) {
   }).filter(Boolean) : [];
   return {
     username: typeof player.username === 'string' ? player.username : '',
+    manualName: typeof player.manualName === 'string' ? player.manualName : '',
+    manualCrew: typeof player.manualCrew === 'string' ? player.manualCrew : '',
     ...(aiSummary ? { aiSummary } : {}),
     rid: typeof player.rid === 'string' || typeof player.rid === 'number' ? String(player.rid) : '',
     ...(Number.isSafeInteger(player.reportCount) && player.reportCount >= 0 ? { reportCount: player.reportCount } : {}),

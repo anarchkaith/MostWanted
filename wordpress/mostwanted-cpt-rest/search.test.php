@@ -5,6 +5,7 @@ function remove_accents($value) { return strtr($value, ['ó' => 'o', 'Ó' => 'O'
 function mw_str($value) { return is_scalar($value) ? trim((string) $value) : ''; }
 function get_post_meta($id, $key, $single) { return $GLOBALS['meta'][$id][$key] ?? ''; }
 function mw_safe_meta_array($id, $key) { $value = get_post_meta($id, $key, true); return is_array($value) ? $value : []; }
+function mw_player_manual_name($id) { return get_post_meta($id, '_mw_player_overrides', true)['manualName'] ?? ''; }
 function update_meta_cache($type, $ids) {}
 function mw_map_report_item($id) { return $GLOBALS['reports'][$id]; }
 function get_posts($query) {
@@ -48,6 +49,13 @@ check(json_encode($summary->data) !== false, 'Excerpt preserves UTF-8 without mb
 foreach (['Alias125', 'OldName', 'Godmode', 'Rebels', 'nocturno'] as $query) {
     check(mw_rest_search(new Request(['q' => $query]))->data['total'] > 0, 'Search field: ' . $query);
 }
+$GLOBALS['meta'][200]['_mw_player_overrides'] = ['manualName' => 'ManualPlayer'];
+$manual = mw_rest_search(new Request(['q' => 'ManualPlayer']));
+check($manual->data['total'] === 1 && $manual->data['items'][0]['rid'] === '1', 'Find manual names on existing profiles');
+check(mw_rest_search(new Request(['q' => 'Player1']))->data['total'] > 0, 'Manual names do not hide recorded names');
+$GLOBALS['meta'][201] = ['_mw_rid' => '262714892', '_mw_player_overrides' => ['manualName' => 'NewPlayer']];
+$manual_only = mw_rest_search(new Request(['q' => 'NewPlayer']));
+check($manual_only->data['total'] === 1 && $manual_only->data['items'][0]['rid'] === '262714892', 'Find profiles without reports by manual name');
 foreach (['PrivateReporter', 'private-ip', 'private-url', 'private-analysis', 'missing'] as $query) {
     check(mw_rest_search(new Request(['q' => $query]))->data['total'] === 0, 'Exclude private or absent field: ' . $query);
 }

@@ -6,6 +6,7 @@ import SocialClubProfileLink from './SocialClubProfileLink';
 import CrewChip from '../CrewChip';
 import { MembersIcon, LockIcon, GlobeIcon, DivisionIcon, CrewTypeIcon, CalendarIcon } from '../ui/CrewFactIcons';
 import { getCrewPrivacyLabel } from '../../src/services/crewSearch';
+import { buildCrewLink } from '../../shared/crewLink';
 
 const formatDate = time => new Date(time * 1000).toLocaleDateString('es-ES');
 const CREW_TYPES = { chatterBoxes: 'Conversadores', thrillSeekers: 'Buscadores de emociones', rebels: 'Rebeldes', soldiers: 'Soldados', allStars: 'Estrellas' };
@@ -89,6 +90,7 @@ export default function PlayerDossierFile({
   const shownRid = investigation?.rid || rid;
   const currentCrews = crews.filter(crew => crew.isCurrent);
   const recordedCrews = crews.filter(crew => !crew.isCurrent);
+  const manualCrew = buildCrewLink(investigation?.reportInsights?.manualCrew);
 
   return <div className="dz-file">
     <section className="dz-identity" aria-label="Identificación">
@@ -111,20 +113,30 @@ export default function PlayerDossierFile({
                   </span>)}
                 {accountStatus && <span className={`dz-stamp dz-stamp--${accountStatus.tone || 'neutral'}`}>{accountStatus.label}</span>}
               </div>
+              {investigation?.reportInsights?.manualName && !investigation?.reportInsights?.currentName
+                && !investigation?.currentProfile?.name && <p className="dz-identity__date">Nombre ingresado manualmente · Sin verificar</p>}
               {nameTime > 0 && <p className="dz-identity__date">Último registro del nombre: <time>{formatDate(nameTime)}</time></p>}
               <div className="dz-identity__meta">
                 {shownRid && <div className="dz-rid"><span>RID</span><strong>{shownRid}</strong></div>}
                 <SocialClubProfileLink name={socialClubName} />
               </div>
             </div>
-            {ready && (currentCrews.length > 0 || ['loading', 'error', 'not-found', 'details-error'].includes(crewLookup.status)) && <div className="dz-identity__crew">
+            {ready && (manualCrew || currentCrews.length > 0 || ['loading', 'error', 'not-found', 'details-error'].includes(crewLookup.status)
+              || (crewLookup.status === 'idle' && !socialClubName)) && <div className="dz-identity__crew">
               <h4 className="dz-label">Crew actual</h4>
               {currentCrews.length > 0 && <CrewList entries={currentCrews} />}
+              {manualCrew && <p className="dz-crews__error">
+                Indicada manualmente · Sin verificar: <a href={manualCrew.url} target="_blank" rel="noopener noreferrer" translate="no">{manualCrew.name}</a>
+              </p>}
               {crewLookup.status === 'loading' && <Skeleton label="Consultando crew…" rows={1} />}
               {crewLookup.status === 'error' && <p className="dz-crews__error" role="alert">
                 {publicDataText(crewLookup.error)} <button type="button" onClick={onRetryCrew}>Reintentar</button>
               </p>}
               {crewLookup.status === 'not-found' && <p className="dz-crews__error">No se pudo confirmar la crew de esta cuenta.</p>}
+              {['error', 'not-found'].includes(crewLookup.status) && <p className="dz-crews__error">
+                {socialClubName ? <>Consultá el perfil en Social Club: <SocialClubProfileLink name={socialClubName} /></> : 'Buscá el nombre del jugador en Social Club para consultar su perfil.'}
+              </p>}
+              {crewLookup.status === 'idle' && !socialClubName && <p className="dz-crews__error">No se pudo consultar la crew sin un nombre de jugador. Buscá su perfil en Social Club.</p>}
               {crewLookup.status === 'details-error' && <p className="dz-crews__error" role="alert">
                 No se pudieron consultar los detalles de la crew. <button type="button" onClick={onRetryCrew}>Reintentar</button>
               </p>}

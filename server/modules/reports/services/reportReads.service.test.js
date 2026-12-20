@@ -245,6 +245,25 @@ test('RID lookups use verified career identity without inventing a name history 
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('a persisted manual name resolves to the same RID when the external identity provider is unavailable', async t => {
+  const saved = { rid: '262714892', username: '', manualName: 'depressedbanzai', manualCrew: 'humo patriotico23', names: [] };
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).startsWith('https://sc-cache.com/')) return new Response(null, { status: 404 });
+    const query = new URL(url).searchParams;
+    assert.ok(query.get('rid') === saved.rid || query.get('username') === saved.manualName);
+    return Response.json({ ok: true, player: saved });
+  });
+  const socialClub = { ...noCareer, getPlayerIdentity: async () => ({ status: 502, payload: {} }) };
+  const name = await accessReportData({ config, username: saved.manualName, socialClub, logger });
+  const rid = await accessReportData({ config, rid: saved.rid, socialClub, logger });
+  assert.equal(name.status, 200);
+  assert.deepEqual(name.payload, rid.payload);
+  assert.equal(name.payload.player.manualName, saved.manualName);
+  assert.equal(name.payload.player.manualCrew, saved.manualCrew);
+  assert.equal(name.payload.player.currentName, undefined);
+  assert.equal(name.payload.player.identityStatus, 'unavailable');
+});
+
 test('RID lookup keeps available data and exposes unavailable identity', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
