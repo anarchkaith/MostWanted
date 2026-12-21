@@ -1,5 +1,5 @@
 /**
- * Cuota diaria de consultas IA por usuario (ID de Discord).
+ * Cuota diaria de consultas IA por identidad de usuario o red anónima.
  * El contador vive en memoria: se reinicia si el proceso se reinicia.
  */
 
@@ -20,7 +20,7 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
 const usageByUser = new Map();
 
 /**
- * Descuenta una consulta de la cuota diaria del usuario.
+ * Descuenta una consulta de la cuota diaria de la identidad indicada.
  * @param {string} userId
  * @param {number} [now]
  * @returns {{ allowed: boolean, limit: number, used: number, remaining: number }}

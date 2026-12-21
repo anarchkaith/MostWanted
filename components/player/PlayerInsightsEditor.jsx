@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { savePlayerInsightsEdit } from '../../src/services/playerEditing';
+import { useRef, useState } from 'react';
+import { playerInsightsChanges, savePlayerInsightsEdit } from '../../src/services/playerEditing';
 
 const ALIAS_LIMIT = 30;
 const ALIAS_MAX_LENGTH = 64;
@@ -13,11 +13,16 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
   const [manualCrew, setManualCrew] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState(null);
+  const original = useRef(null);
 
   const crews = insights?.crews || [];
-  const hasArchive = Array.isArray(insights?.manualAliases);
+  const hasArchive = Array.isArray((isEditing ? original.current : insights)?.manualAliases);
 
   const startEditing = () => {
+    original.current = insights ? {
+      ...insights,
+      manualAliases: Array.isArray(insights.manualAliases) ? [...insights.manualAliases] : undefined,
+    } : null;
     setAliases(insights?.manualAliases || []);
     setActiveCrew(insights?.activeCrew || '');
     setManualName(insights?.manualName || '');
@@ -39,10 +44,6 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
   };
 
   const save = async () => {
-    if (!hasArchive && !manualName.trim() && !manualCrew.trim()) {
-      setError('Ingresá un nombre o una crew para guardar la ficha.');
-      return;
-    }
     if (manualName.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(manualName.trim())) {
       setError('Ingresá un nombre válido: hasta 32 letras, números, guiones o guiones bajos.');
       return;
@@ -51,18 +52,18 @@ export default function PlayerInsightsEditor({ insights, username, rid, onSaved 
       setError('Ingresá el nombre de la crew, sin enlaces ni caracteres especiales.');
       return;
     }
+    const changes = playerInsightsChanges({ original: original.current, aliases, activeCrew, manualName, manualCrew });
+    if (!Object.keys(changes).length) {
+      setError('No hay cambios para guardar.');
+      return;
+    }
     setIsSaving(true);
     setError(null);
     try {
       await savePlayerInsightsEdit({
         username: insights?.username || username,
         rid: rid || insights?.rid || '',
-        changes: {
-          ...(hasArchive ? { aliases, activeCrew, manualName: manualName.trim(), manualCrew: manualCrew.trim() } : {
-            ...(manualName.trim() ? { manualName: manualName.trim() } : {}),
-            ...(manualCrew.trim() ? { manualCrew: manualCrew.trim() } : {}),
-          }),
-        },
+        changes,
       });
       setIsEditing(false);
       onSaved?.();

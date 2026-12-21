@@ -11,7 +11,7 @@ import SpecialTextContent from './ui/SpecialTextContent';
 import { requestReportEdit } from '../src/services/reportEditing';
 import ReportEditForm from './reports/ReportEditForm';
 
-export default function ReportDetailModal({ reporte, onClose, onVote, currentUser, onUpdated }) {
+export default function ReportDetailModal({ reporte, onClose, onVote, currentUser, onLogin, onUpdated }) {
   const [expandedImage, setExpandedImage] = useState(null);
   const [editor, setEditor] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -52,13 +52,16 @@ export default function ReportDetailModal({ reporte, onClose, onVote, currentUse
         setNotice(result.warning || 'Cambios guardados.');
         onUpdated?.(result.report);
       }} /> : <>
+      {!currentUser?.id && onLogin && <button type="button" className="cyber-button-small mw-cyber-button" onClick={onLogin}>Iniciar sesión para editar</button>}
+      {currentUser?.id && !editor && !editError && <p role="status">Comprobando permisos de edición…</p>}
+      {editor?.canEdit === false && <p>Solo el autor o la administración pueden editar este reporte.</p>}
       {editor?.canEdit && <button type="button" className="cyber-button-small mw-cyber-button" onClick={() => { setNotice(''); setEditing(true); }}>Editar reporte</button>}
       <ReportSummary report={reporte} onOpenAvatar={image => setExpandedImage({ ...image, variant: 'avatar' })} />
       <div className="report-detail__field">
         <div className="report-detail__label"><SpecialText>Evidencias</SpecialText></div>
         <ReportEvidenceGallery report={reporte} onOpen={setExpandedImage} />
       </div>
-      <VoteSystem key={reporte.id} reporteId={reporte.id} votos={reporte.votos} userVote={reporte.userVote} onVote={onVote} umbralVerificacion={5} />
+      <VoteSystem key={reporte.id} reporteId={reporte.id} votos={reporte.votos} userVote={reporte.userVote} onVote={onVote} isAuthenticated={Boolean(currentUser?.id)} onLogin={onLogin} umbralVerificacion={5} />
       </>}
     </Modal>
     {expandedImage && <ImageViewer image={expandedImage} onClose={closeImage} variant={expandedImage.variant || 'evidence'} />}

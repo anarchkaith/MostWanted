@@ -7,6 +7,7 @@ function storage(initial = {}) {
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 }
 const verification = { ok: true, communityVerification: { up: 4, down: 2, confirmations: [{ reason: 'Revisar evidencia.' }] } };
+const user = { id: '123', username: 'Player', discriminator: '1234' };
 
 test('vote validation rejects invalid IDs, vote types and incomplete false-report feedback before writing', async () => {
   for (const input of [
@@ -14,17 +15,24 @@ test('vote validation rejects invalid IDs, vote types and incomplete false-repor
     { reportId: 1, voteType: 'invalid' }, { reportId: 1, voteType: 'down', reason: 'short', voterName: 'Name' },
     { reportId: 1, voteType: 'down', reason: 'Reason long enough', voterName: 'x' },
   ]) {
-    await assert.rejects(registerReportVote({ input, storage: {}, request: () => assert.fail('Invalid vote reached WordPress') }));
+    await assert.rejects(registerReportVote({ input, user, storage: {}, request: () => assert.fail('Invalid vote reached WordPress') }));
   }
 });
 
 test('vote names and feedback preserve the established contract', () => {
-  assert.deepEqual(prepareReportVote({ reportId: '42', voteType: 'up' }, { username: 'Player', discriminator: '1234' }),
+  assert.deepEqual(prepareReportVote({ reportId: '42', voteType: 'up' }, user),
     { reportId: 42, voteType: 'up', reason: '', voterName: 'Player#1234' });
-  assert.equal(prepareReportVote({ reportId: 42, voteType: 'up' }, { username: 'Player', discriminator: '0' }).voterName, 'Player');
-  assert.equal(prepareReportVote({ reportId: 42, voteType: 'up' }).voterName, 'Comunidad');
-  assert.deepEqual(prepareReportVote({ reportId: 42, voteType: 'down', reason: '  Motivo suficiente  ', voterName: '  Comunidad  ' }),
+  assert.equal(prepareReportVote({ reportId: 42, voteType: 'up' }, { id: '123', username: 'Player', discriminator: '0' }).voterName, 'Player');
+  assert.throws(() => prepareReportVote({ reportId: 42, voteType: 'up' }), /Iniciá sesión/);
+  assert.deepEqual(prepareReportVote({ reportId: 42, voteType: 'down', reason: '  Motivo suficiente  ', voterName: '  Comunidad  ' }, user),
     { reportId: 42, voteType: 'down', reason: 'Motivo suficiente', voterName: 'Comunidad' });
+});
+
+test('anonymous votes do not reach the server', async () => {
+  await assert.rejects(registerReportVote({
+    input: { reportId: 42, voteType: 'up' },
+    request: () => assert.fail('Anonymous vote reached the server'),
+  }), /Iniciá sesión/);
 });
 
 test('only a confirmed remote vote updates preferences, without writing any report cache', async () => {
@@ -33,7 +41,7 @@ test('only a confirmed remote vote updates preferences, without writing any repo
     mostwanted_reportes: JSON.stringify([{ id: 42, usuario: 'Player' }, { id: 43, usuario: 'Other' }]),
   });
   const result = await registerReportVote({
-    input: { reportId: 42, voteType: 'up' }, storage: cache,
+    input: { reportId: 42, voteType: 'up' }, user, storage: cache,
     request: async vote => { assert.equal(vote.reportId, 42); return verification; },
   });
   assert.equal(result.userVote, 'up');
@@ -55,14 +63,14 @@ test('network and malformed responses never create a success-shaped local vote',
     async () => ({ ok: true, communityVerification: { up: '4', down: 0 } }),
     async () => ({ ok: true, communityVerification: { up: 4, down: -1 } }),
   ]) {
-    await assert.rejects(registerReportVote({ input: { reportId: 42, voteType: 'up' }, request, storage: cache }));
+    await assert.rejects(registerReportVote({ input: { reportId: 42, voteType: 'up' }, user, request, storage: cache }));
   }
 });
 
 test('storage failure after remote success returns the real counters with an explicit warning, not a failed-vote retry', async () => {
   let errors = 0;
   const result = await registerReportVote({
-    input: { reportId: 42, voteType: 'up' }, request: async () => verification,
+    input: { reportId: 42, voteType: 'up' }, user, request: async () => verification,
     storage: { getItem() { return null; }, setItem() { throw new Error('quota'); } },
     logger: { error() { errors += 1; } },
   });

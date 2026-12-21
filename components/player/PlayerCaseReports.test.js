@@ -11,6 +11,8 @@ let PlayerDossierActions;
 let ReportPreview;
 let PlayerDossierFile;
 let PlayerCaseClassification;
+let PlayerBackgroundPanel;
+let ReportDetailModal;
 
 before(async () => {
   server = await createServer({
@@ -20,10 +22,35 @@ before(async () => {
   ({ default: PlayerDossierActions } = await server.ssrLoadModule('/components/player/PlayerDossierActions.jsx'));
   ({ default: PlayerDossierFile } = await server.ssrLoadModule('/components/player/PlayerDossierFile.jsx'));
   ({ PlayerCaseClassification } = await server.ssrLoadModule('/components/player/PlayerCaseAssessment.jsx'));
+  ({ default: PlayerBackgroundPanel } = await server.ssrLoadModule('/components/PlayerBackgroundPanel.jsx'));
+  ({ default: ReportDetailModal } = await server.ssrLoadModule('/components/ReportDetailModal.jsx'));
 });
 
 after(async () => {
   await server?.close();
+});
+
+test('only an authorized administrator sees the player editor when the RID is known', () => {
+  const props = { rid: '262714892', variant: 'dossier' };
+  const admin = renderToStaticMarkup(createElement(PlayerBackgroundPanel, { ...props, canEditPlayers: true }));
+  const visitor = renderToStaticMarkup(createElement(PlayerBackgroundPanel, { ...props, canEditPlayers: false }));
+  assert.match(admin, /Editar jugador/);
+  assert.doesNotMatch(visitor, /Editar jugador/);
+});
+
+test('report details explain editing access while session permissions are checked', () => {
+  const previousWindow = globalThis.window;
+  globalThis.window = { location: { origin: 'https://mostwanted.test' } };
+  try {
+    const props = { reporte: { id: 7, usuario: 'Player', votos: { up: 0, down: 0, comentarios: [] } }, onClose() {}, onLogin() {} };
+    const visitor = renderToStaticMarkup(createElement(ReportDetailModal, props));
+    const member = renderToStaticMarkup(createElement(ReportDetailModal, { ...props, currentUser: { id: '123' } }));
+    assert.match(visitor, /Iniciar sesión para editar/);
+    assert.match(member, /Comprobando permisos de edición/);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
 });
 
 test('report cards use the reported identity and crews without exposing the reason', () => {

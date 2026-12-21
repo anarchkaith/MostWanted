@@ -51,3 +51,18 @@ test('a manual crew can be saved by RID, but invalid entries are rejected', asyn
   assert.equal(result.payload.player.manualCrew, 'humo patriotico23');
   assert.equal(calls, 1);
 });
+
+test('the administrator can save the corrected name and crew together for the same RID', async t => {
+  const changes = { manualName: 'depressedbanzaii', manualCrew: 'humo patriotico23' };
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const sent = JSON.parse(options.body);
+    assert.deepEqual(sent.identity, { rid: '262714892', username: 'Depressedbanzai' });
+    assert.deepEqual(sent.changes, changes);
+    return Response.json({ ok: true, found: true, player: { rid: '262714892', ...changes } });
+  });
+  const result = await editPlayer({
+    config, user, logger, body: { identity: { rid: '262714892', username: 'Depressedbanzai' }, changes },
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.payload.player, { rid: '262714892', ...changes });
+});

@@ -15,5 +15,7 @@ export function readPlayerRoute(path) {
   if (match[1] === 'jugador' && /^case-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name)) {
     return { caseId: name, player: null };
   }
+  const legacyIdentity = /^(.+?)\s+\(RID:\s*([1-9]\d{0,29})\)$/i.exec(name);
+  if (legacyIdentity) return { caseId: '', player: { nickname: legacyIdentity[1].trim(), rid: legacyIdentity[2] } };
   return { caseId: '', player: /^\d+$/.test(name) ? { nickname: '', rid: name } : { nickname: name, rid: '' } };
 }

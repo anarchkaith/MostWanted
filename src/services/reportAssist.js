@@ -28,7 +28,7 @@ export async function requestReportAssist(values, { fetchImpl = fetch, signal, u
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = response.status === 401
-      ? `Inicia sesión con Discord para usar ${ASSISTANT_NAME}.`
+      ? `No se pudo acceder a ${ASSISTANT_NAME} (HTTP 401).`
       : response.status === 429
         ? `Llegaste al límite diario de ${ASSISTANT_NAME}.`
         : response.status === 404

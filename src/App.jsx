@@ -125,9 +125,17 @@ function App() {
 
   // Cuando el usuario vota, persistir en WordPress y refrescar el reporte local.
   const handleVote = async (reporteId, votePayload = {}) => {
-    const result = await voteOnReport(reporteId, votePayload, user);
-    setCaseRevision(value => value + 1);
-    return result;
+    try {
+      const result = await voteOnReport(reporteId, votePayload, user);
+      setCaseRevision(value => value + 1);
+      return result;
+    } catch (error) {
+      if (error.status === 401) {
+        expireSession();
+        handleLogin();
+      }
+      throw error;
+    }
   };
 
   const handleLogout = async () => {
@@ -149,9 +157,9 @@ function App() {
 
   const canUseReports = true;
   const isLandingPage = path === '/inicio';
-  if (!user && !isDemo && path === '/denunciar') return <AccessScreen onLogin={handleLogin} error={sessionError} />;
+  if (!user && path === '/denunciar') return <AccessScreen onLogin={handleLogin} error={sessionError} />;
   const startReport = (player = null) => {
-    if (!user && !isDemo) {
+    if (!user) {
       handleLogin();
       return;
     }
@@ -227,6 +235,7 @@ function App() {
           onClose={handleCloseDetail}
           onVote={handleVote}
           currentUser={user}
+          onLogin={handleLogin}
           onUpdated={report => {
             const updated = { ...mapWordpressReportToReporte(report), userVote: getUserVotes()[report.id] || null };
             setReporteSeleccionado(current => current?.id === updated.id ? updated : current);
@@ -239,10 +248,8 @@ function App() {
       <SiteFooter />
 
       <AIAssistantBubble
-        reports={user ? reportes : []}
-        isAuthenticated={isAuthChecked && Boolean(user?.id)}
-        onSessionExpired={expireSession}
-        focusPlayer={user ? readPlayerRoute(path).player : null}
+        reports={reportes}
+        focusPlayer={readPlayerRoute(path).player}
       />
     </div>
   );

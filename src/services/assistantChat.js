@@ -26,14 +26,13 @@ function buildFallbackIntent(userText, candidateUsuarios) {
   };
 }
 
-function requireSession(response, onSessionExpired) {
+function rejectUnauthorized(response) {
   if (response.status === 401) {
-    onSessionExpired?.();
-    throw new Error('Tu sesión de Discord expiró. Inicia sesión de nuevo para usar a HEX.');
+    throw new Error('No se pudo acceder a H.E.X. (HTTP 401).');
   }
 }
 
-async function resolveIntent({ userText, messages, candidateUsuarios, candidateCategories, intentEndpoint, signal, request, logger, onSessionExpired }) {
+async function resolveIntent({ userText, messages, candidateUsuarios, candidateCategories, intentEndpoint, signal, request, logger }) {
   let response;
   try {
     response = await request(intentEndpoint, {
@@ -54,7 +53,7 @@ async function resolveIntent({ userText, messages, candidateUsuarios, candidateC
     logger.warn('[HEX] Clasificación no disponible; se usa la clasificación local.', error);
     return buildFallbackIntent(userText, candidateUsuarios);
   }
-  requireSession(response, onSessionExpired);
+  rejectUnauthorized(response);
   try {
     const intent = await readApiResponse(response, 'No se pudo clasificar la consulta.');
     signal.throwIfAborted();
@@ -81,11 +80,11 @@ function buildChatRequest(messages, context) {
 
 export async function requestAssistantReply({
   userText, messages, candidateUsuarios, candidateCategories = [], buildContext, chatEndpoint, intentEndpoint,
-  signal, onSessionExpired, request = fetch, logger = console,
+  signal, request = fetch, logger = console,
 }) {
   signal.throwIfAborted();
   const intent = await resolveIntent({
-    userText, messages, candidateUsuarios, candidateCategories, intentEndpoint, signal, request, logger, onSessionExpired,
+    userText, messages, candidateUsuarios, candidateCategories, intentEndpoint, signal, request, logger,
   });
   signal.throwIfAborted();
   const response = await request(chatEndpoint, {
@@ -96,7 +95,7 @@ export async function requestAssistantReply({
     body: JSON.stringify(buildChatRequest(messages, buildContext(userText, intent))),
   });
   signal.throwIfAborted();
-  requireSession(response, onSessionExpired);
+  rejectUnauthorized(response);
   const gatewayErrors = { 502: 'Bad Gateway', 503: 'Servicio no disponible', 504: 'Gateway Time-out' };
   if (!response.ok && response.status in gatewayErrors) {
     throw new Error(`El servidor no respondio a tiempo (${response.status} ${gatewayErrors[response.status]}). Intenta de nuevo en unos segundos.`);

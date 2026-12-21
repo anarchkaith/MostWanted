@@ -28,6 +28,7 @@ const ROCKSTAR_CHECKLIST = [
 ];
 
 const FAQ = [
+  ['¿Necesito una cuenta?', 'Podés investigar jugadores y consultar reportes sin iniciar sesión. Para crear reportes o votar, necesitás iniciar sesión con Discord.'],
   ['¿MostWanted es de Rockstar?', 'No. Es un proyecto comunitario independiente, sin afiliación oficial con Rockstar Games. Lo que hacemos es reunir pruebas sólidas y ordenadas para que tu denuncia por los canales oficiales de Rockstar tenga más peso.'],
   ['¿De verdad sirve para que lo baneen?', 'La sanción siempre la decide Rockstar. Pero un expediente con muchos reportes, capturas y fechas es mucho más fácil de revisar que un reporte suelto desde el juego. Cuantos más reportes con pruebas, más presión.'],
   ['¿Es anónimo?', 'Tu reporte se vincula a tu cuenta de Discord para evitar spam y reportes falsos. El jugador reportado no ve tus datos privados.'],
@@ -185,8 +186,8 @@ export default function LandingScreen({ onLogin }) {
 
     <section className="lp-final" aria-labelledby="lp-final-title">
       <h2 id="lp-final-title" className="lp-final__title"><SpecialTextContent>¿A quién vas a reportar hoy?</SpecialTextContent></h2>
-      <p>Entra con Discord en un clic. Sin contraseñas nuevas, sin descargas.</p>
-      {cta('Entrar con Discord')}
+      <p>Investigá jugadores sin iniciar sesión. Discord solo es necesario para reportar o votar.</p>
+      {cta('Investigar jugadores')}
       <p className="lp-disclaimer">MostWanted es un proyecto comunitario independiente de Kaith's Rebels. No está afiliado ni respaldado por Rockstar Games ni Take-Two Interactive. Las sanciones las decide únicamente Rockstar.</p>
     </section>
   </main>;

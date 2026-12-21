@@ -44,7 +44,7 @@ function AssistantReply({ text, animate }) {
   );
 }
 
-export default function AIAssistantBubble({ isAuthenticated = false, onSessionExpired, reports = [], focusPlayer = null }) {
+export default function AIAssistantBubble({ reports = [], focusPlayer = null }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -212,7 +212,6 @@ export default function AIAssistantBubble({ isAuthenticated = false, onSessionEx
           chatEndpoint: IA_ENDPOINT,
           intentEndpoint: INTENT_ENDPOINT,
           signal: controller.signal,
-          onSessionExpired,
         });
         if (activeRequestRef.current !== controller) return;
 
@@ -268,8 +267,6 @@ export default function AIAssistantBubble({ isAuthenticated = false, onSessionEx
     () => formik.values.message.trim().length > 0 && !isSending,
     [formik.values.message, isSending]
   );
-
-  if (!isAuthenticated) return null;
 
   return (
     <div className={`ai-bubble${isFullscreen ? ' ai-bubble--fullscreen' : ''}`} aria-live="polite">

@@ -75,14 +75,16 @@ function mw_rest_search($request) {
             update_meta_cache('post', $ids);
             foreach ($ids as $id) {
                 $id = intval($id);
+                $manual_name = '';
                 if ($type === 'mw_report') {
                     $item = mw_map_report_item($id);
                 } else {
+                    $manual_name = mw_player_manual_name($id);
                     $item = [
-                        'nickname' => mw_str(get_post_meta($id, '_mw_nickname', true)) ?: mw_player_manual_name($id),
+                        'nickname' => mw_str(get_post_meta($id, '_mw_nickname', true)) ?: $manual_name,
                         'rid' => mw_str(get_post_meta($id, '_mw_rid', true)),
-                        'aliases' => array_merge(mw_safe_meta_array($id, '_mw_aliases'), array_filter([mw_player_manual_name($id)])),
-                        'crews' => mw_safe_meta_array($id, '_mw_crews_data'),
+                        'aliases' => array_merge(mw_safe_meta_array($id, '_mw_aliases'), array_filter([$manual_name])),
+                        'crews' => array_merge(mw_safe_meta_array($id, '_mw_crews_data'), array_filter([mw_player_manual_crew($id)])),
                         'aiSummary' => mw_safe_meta_array($id, '_mw_ai_summary'),
                     ];
                 }
@@ -109,6 +111,9 @@ function mw_rest_search($request) {
                 $players[$key]['names'] = array_values(array_unique(array_merge(
                     $players[$key]['names'], [$nickname], mw_search_texts($item['aliases'] ?? [])
                 )));
+                if ($manual_name !== '' && ($rid === '' || $players[$key]['rid'] === $rid)) {
+                    $players[$key]['nickname'] = $manual_name;
+                }
                 if ($type === 'mw_report') {
                     $players[$key]['count']++;
                     foreach ($matches as &$match) $match['reportId'] = $id;

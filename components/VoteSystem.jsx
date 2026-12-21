@@ -15,6 +15,8 @@ const VoteSystem = ({
   umbralVerificacion = 5,
   compact = false,
   userVote: userVoteProp = null,
+  isAuthenticated = false,
+  onLogin,
 }) => {
   const [showFalseReasonForm, setShowFalseReasonForm] = useState(false);
   const [falseReason, setFalseReason] = useState('');
@@ -44,11 +46,20 @@ const VoteSystem = ({
     }
   };
 
+  const canVote = () => {
+    if (isAuthenticated) return true;
+    if (onLogin) onLogin();
+    else setError('Iniciá sesión con Discord para votar.');
+    return false;
+  };
+
   const handleLegitVote = () => {
+    if (!canVote()) return;
     submitVote({ voteType: 'up' });
   };
 
   const handleFalseVoteClick = () => {
+    if (!canVote()) return;
     setError('');
 
     if (compact) {
@@ -74,6 +85,7 @@ const VoteSystem = ({
   };
 
   const confirmFalseVote = () => {
+    if (!canVote()) return;
     const trimmed = String(falseReason || '').trim();
     const trimmedName = String(falseReporterName || '').trim();
     if (trimmed.length < 8) {

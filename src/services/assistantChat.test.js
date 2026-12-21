@@ -78,12 +78,10 @@ test('classifier failures use the existing local fallback with an explicit warni
   }
 });
 
-test('expired session at either stage notifies once and never falls back', async () => {
+test('unauthorized responses at either stage are explicit and never fall back', async () => {
   for (const stage of ['/intent', '/chat']) {
-    let expired = 0;
     const endpoints = [];
     const f = fixture({
-      onSessionExpired: () => expired++,
       request: async endpoint => {
         endpoints.push(endpoint);
         return endpoint === stage
@@ -91,8 +89,7 @@ test('expired session at either stage notifies once and never falls back', async
           : Response.json({ needsReportContext: false });
       },
     });
-    await assert.rejects(requestAssistantReply(f.options), /sesión de Discord expiró/);
-    assert.equal(expired, 1);
+    await assert.rejects(requestAssistantReply(f.options), /HTTP 401/);
     assert.equal(f.warnings.length, 0);
     assert.deepEqual(endpoints, stage === '/intent' ? ['/intent'] : ['/intent', '/chat']);
   }

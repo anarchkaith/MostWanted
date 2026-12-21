@@ -142,7 +142,7 @@ export function registerReportsRoutes(app, deps) {
     const result = await accessReportData({ config: wordpressReportsConfig, reportId: req.params.id });
     return res.status(result.status).json(result.payload);
   });
-  app.post('/api/reports/:id/community-verification', rateLimits.vote, requireNonEmptyBody, async (req, res) => {
+  app.post('/api/reports/:id/community-verification', rateLimits.vote, requirePrivateSession, requireNonEmptyBody, async (req, res) => {
     if (!wordpressReportsConfig?.apiSecret) {
       return res.status(503).json({ ok: false, error: 'La votación no está configurada.' });
     }

@@ -149,8 +149,8 @@ export default function PlayerBackgroundPanel({
             {investigation.warnings.map(warning => <WarningNotice key={`${investigation.timestamp}-${warning}`} error={warning} />)}
           </div>}
 
-          {canEditPlayers && investigation && (investigation.reportInsights || investigation.rid || rid) && <PlayerInsightsEditor
-            insights={investigation.reportInsights} username={username} rid={investigation.rid || rid} onSaved={reload} />}
+          {canEditPlayers && !isLoading && (investigation?.reportInsights || investigation?.rid || rid) && <PlayerInsightsEditor
+            insights={investigation?.reportInsights} username={username} rid={investigation?.rid || rid} onSaved={reload} />}
 
           {variant === 'dossier' && <PlayerDossierFile investigation={investigation} username={username} rid={rid} isLoading={isLoading} error={error}
             names={otherNameEntries} crews={crewEntries}

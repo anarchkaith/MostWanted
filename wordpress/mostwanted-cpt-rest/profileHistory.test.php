@@ -112,4 +112,20 @@ check($with_crew->status === 200 && $with_crew->data['player']['manualCrew'] ===
 check($with_crew->data['player']['activeCrew'] === '', 'Do not assert that a manual crew is active');
 check(mw_rest_player_insights(new PlayerInsightsRequest(['rid' => '555']))->data['player']['manualCrew'] === 'humo patriotico23', 'Manual crew survives later reads');
 check($crew_request(555, '', $actor)->data['player']['manualCrew'] === '', 'Manual crew can be removed');
+$GLOBALS['profiles'][99] = [
+    '_mw_rid' => '262714892',
+    '_mw_nickname' => 'Depressedbanzai (RID: 262714892)',
+    '_mw_nickname_normalized' => 'depressedbanzai (rid: 262714892)',
+];
+$correction = mw_rest_player_edit(new PlayerEditRequest([
+    'actor' => $actor,
+    'identity' => ['rid' => '262714892', 'username' => 'Depressedbanzai'],
+    'changes' => ['manualName' => 'depressedbanzaii', 'manualCrew' => 'humo patriotico23'],
+]));
+check($correction->status === 200, 'A known RID accepts a combined name and crew correction');
+check($correction->data['player']['manualName'] === 'depressedbanzaii', 'Return the corrected name');
+check($correction->data['player']['manualCrew'] === 'humo patriotico23', 'Return the corrected crew');
+check($GLOBALS['profiles'][99]['_mw_nickname'] === 'Depressedbanzai (RID: 262714892)', 'Preserve the historical reported name');
+check(mw_find_player_post('depressedbanzaii', null, '') === 99, 'Find the corrected profile by name');
+check(mw_find_player_post('', 262714892, '') === 99, 'Find the corrected profile by RID');
 echo "OK WordPress profile history, partial updates and RID identity\n";

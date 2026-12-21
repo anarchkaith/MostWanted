@@ -6,6 +6,7 @@ function mw_str($value) { return is_scalar($value) ? trim((string) $value) : '';
 function get_post_meta($id, $key, $single) { return $GLOBALS['meta'][$id][$key] ?? ''; }
 function mw_safe_meta_array($id, $key) { $value = get_post_meta($id, $key, true); return is_array($value) ? $value : []; }
 function mw_player_manual_name($id) { return get_post_meta($id, '_mw_player_overrides', true)['manualName'] ?? ''; }
+function mw_player_manual_crew($id) { return get_post_meta($id, '_mw_player_overrides', true)['manualCrew'] ?? ''; }
 function update_meta_cache($type, $ids) {}
 function mw_map_report_item($id) { return $GLOBALS['reports'][$id]; }
 function get_posts($query) {
@@ -49,9 +50,15 @@ check(json_encode($summary->data) !== false, 'Excerpt preserves UTF-8 without mb
 foreach (['Alias125', 'OldName', 'Godmode', 'Rebels', 'nocturno'] as $query) {
     check(mw_rest_search(new Request(['q' => $query]))->data['total'] > 0, 'Search field: ' . $query);
 }
-$GLOBALS['meta'][200]['_mw_player_overrides'] = ['manualName' => 'ManualPlayer'];
+$GLOBALS['meta'][200]['_mw_player_overrides'] = ['manualName' => 'ManualPlayer', 'manualCrew' => 'humo patriotico23'];
 $manual = mw_rest_search(new Request(['q' => 'ManualPlayer']));
 check($manual->data['total'] === 1 && $manual->data['items'][0]['rid'] === '1', 'Find manual names on existing profiles');
+check($manual->data['items'][0]['nickname'] === 'ManualPlayer', 'Display the corrected manual name in search results');
+$rid_search = mw_rest_search(new Request(['q' => '1']));
+$corrected = array_values(array_filter($rid_search->data['items'], static fn($item) => $item['rid'] === '1'));
+check(count($corrected) === 1 && $corrected[0]['nickname'] === 'ManualPlayer', 'A corrected player and their reports stay together by RID search');
+check(in_array('Player1', $corrected[0]['names'], true), 'Preserve the recorded name as an alias');
+check(mw_rest_search(new Request(['q' => 'humo patriotico23']))->data['items'][0]['rid'] === '1', 'Find manually recorded crews');
 check(mw_rest_search(new Request(['q' => 'Player1']))->data['total'] > 0, 'Manual names do not hide recorded names');
 $GLOBALS['meta'][201] = ['_mw_rid' => '262714892', '_mw_player_overrides' => ['manualName' => 'NewPlayer']];
 $manual_only = mw_rest_search(new Request(['q' => 'NewPlayer']));

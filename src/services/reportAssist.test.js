@@ -24,9 +24,9 @@ test('maps unaccented server labels to form labels and drops duplicates', () => 
   assert.equal(resolved.reason, 'Texto nuevo');
 });
 
-test('explains login and quota errors in plain language', async () => {
+test('explains authorization and quota errors in plain language', async () => {
   const fetch401 = async () => ({ ok: false, status: 401, json: async () => ({}) });
-  await assert.rejects(requestReportAssist({}, { fetchImpl: fetch401, url: '/api/ia-report-assist' }), /Inicia sesión/);
+  await assert.rejects(requestReportAssist({}, { fetchImpl: fetch401, url: '/api/ia-report-assist' }), /HTTP 401/);
   const fetch429 = async () => ({ ok: false, status: 429, json: async () => ({}) });
   await assert.rejects(requestReportAssist({}, { fetchImpl: fetch429, url: '/api/ia-report-assist' }), /límite diario/);
 });

@@ -89,7 +89,7 @@ test('scoped backend requests use the existing WordPress secret and verified vot
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('anonymous report reads and votes keep signed browser identities distinct and private', async () => {
+test('public report reads and authenticated votes preserve browser identities without exposing them', async () => {
   const originalFetch = globalThis.fetch;
   const identities = [];
   globalThis.fetch = async (url, options) => {
@@ -101,6 +101,10 @@ test('anonymous report reads and votes keep signed browser identities distinct a
   };
   const app = express();
   app.use(express.json());
+  app.use((req, _res, next) => {
+    if (req.headers['x-test-auth'] === 'valid') req.session = { authUser: { id: '123' } };
+    next();
+  });
   const next = (_req, _res, callback) => callback();
   registerReportsRoutes(app, { wordpressReportsConfig: config, rateLimits: { general: next, webhook: next, vote: next }, requireNonEmptyBody: next });
   const server = await new Promise(resolve => { const instance = app.listen(0, '127.0.0.1', () => resolve(instance)); });
@@ -109,14 +113,21 @@ test('anonymous report reads and votes keep signed browser identities distinct a
     const report = await originalFetch(`${base}/api/reports/7`);
     assert.equal(report.status, 200);
     assert.doesNotMatch(JSON.stringify(await report.json()), /PRIVATE/);
-    const vote = cookie => originalFetch(`${base}/api/reports/7/community-verification`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    const vote = (cookie, authenticated = true) => originalFetch(`${base}/api/reports/7/community-verification`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-Id': '123',
+        ...(authenticated ? { 'X-Test-Auth': 'valid' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
       body: JSON.stringify({ voteType: 'up', voterId: 'FORGED' }),
     });
+    const anonymous = await vote(null, false);
+    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.headers.get('set-cookie'), null);
+    assert.equal(identities.length, 0);
     const first = await vote();
     assert.equal(first.status, 200);
     const cookie = first.headers.get('set-cookie').split(';')[0];
     assert.match(first.headers.get('set-cookie'), /HttpOnly/i);
+    assert.equal((await vote(cookie, false)).status, 401);
+    assert.equal(identities.length, 1);
     await vote(cookie);
     await vote();
     await vote(cookie.replace(/.$/, 'x'));

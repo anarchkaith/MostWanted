@@ -206,6 +206,9 @@ test('player routes preserve exact names and support legacy case and user links'
   assert.equal(playerPath('Mixed_Name'), '/jugador/Mixed_Name');
   assert.equal(readPlayerRoute('/usuario/Mixed_Name').player.nickname, 'Mixed_Name');
   assert.deepEqual(readPlayerRoute(playerPath('298932732')).player, { nickname: '', rid: '298932732' });
+  assert.deepEqual(readPlayerRoute(playerPath('Depressedbanzai (RID: 262714892)')).player,
+    { nickname: 'Depressedbanzai', rid: '262714892' });
+  assert.equal(readPlayerRoute(playerPath('Player (RID: invalid)')).player.nickname, 'Player (RID: invalid)');
   const id = 'case-328bbec5-9d20-4832-83b6-d0e0d05a9567';
   assert.equal(readPlayerRoute(`/jugador/${id}`).caseId, id);
   assert.equal(readPlayerRoute('/').player, null);

@@ -2,6 +2,7 @@ import { normalizeComentariosFromCommunityVerification } from './reportViewModel
 import { readUserVotes } from './reportArchive.js';
 
 export function prepareReportVote({ reportId, voteType, reason = '', voterName = '' }, user) {
+  if (!user?.id) throw new Error('Iniciá sesión con Discord para votar.');
   if (!Number.isSafeInteger(Number(reportId)) || Number(reportId) <= 0) throw new Error('El reporte no tiene un ID válido para registrar el voto.');
   if (!['up', 'down'].includes(voteType)) throw new Error('El tipo de voto es invalido.');
   const trimmedReason = String(reason).trim();

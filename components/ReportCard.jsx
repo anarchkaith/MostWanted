@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, severityClassName } from '../src/services/casePresenta
  * Estética punk/grunge con efectos de glitch en hover
  * Muestra estado de validación y votos comunitarios
  */
-const ReportCard = ({ reporte, onClick, onVote }) => {
+const ReportCard = ({ reporte, onClick, onVote, currentUser, onLogin }) => {
   // Mapeo de validación
   const validationIcons = {
     pendiente: '⏳',
@@ -85,6 +85,8 @@ const ReportCard = ({ reporte, onClick, onVote }) => {
         votos={reporte.votos || { up: 0, down: 0, comentarios: [] }}
         userVote={reporte.userVote}
         onVote={onVote}
+        isAuthenticated={Boolean(currentUser?.id)}
+        onLogin={onLogin}
         compact={true}
       />
     </article>

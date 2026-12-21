@@ -39,11 +39,13 @@ export default function usePlayerInvestigation({ request, initialInvestigation =
 
   // Recarga la ficha tras editarla; no depende de `request`, que solo dispara la búsqueda inicial.
   const reload = useCallback(() => {
-    if (!investigation) return;
+    const username = investigation?.username || request?.username || '';
+    const rid = investigation?.rid || request?.rid || '';
+    if (!username && !rid) return;
     setIsLoading(true);
     setError(null);
     callbacks.current.onLoadingChange?.(true);
-    investigatePlayerBackground(investigation.username || '', investigation.rid || '')
+    investigatePlayerBackground(username, rid)
       .then(result => {
         setInvestigation(result);
         callbacks.current.onChange?.(result);
@@ -53,7 +55,7 @@ export default function usePlayerInvestigation({ request, initialInvestigation =
         setIsLoading(false);
         callbacks.current.onLoadingChange?.(false);
       });
-  }, [investigation]);
+  }, [investigation, request]);
 
   return { investigation, isLoading, error, reload };
 }

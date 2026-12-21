@@ -63,7 +63,7 @@ export default function useSession({ isAuthCallback }) {
         if (controller.signal.aborted) return;
         if (!authenticated) {
           expireSession();
-          setSessionError('Tu sesión ha caducado. Inicia sesión de nuevo.');
+          setSessionError('Tu sesión caducó. Iniciá sesión para reportar o votar.');
         } else {
           setActivityError('');
         }
