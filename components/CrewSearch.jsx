@@ -11,7 +11,7 @@ const TIMEOUT_MS = 12000;
 
 const emptySearch = (key = '') => ({ key, crews: [] });
 
-export default function CrewSearch({ id, value, onChange, disabled }) {
+export default function CrewSearch({ id, value, onChange, disabled, multiple = true, onQueryChange }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState(emptySearch);
@@ -68,9 +68,10 @@ export default function CrewSearch({ id, value, onChange, disabled }) {
   }, [term, open]);
 
   const choose = crew => {
-    onChange(addCrewToList(value, crew.crewName));
+    onChange(multiple ? addCrewToList(value, crew.crewName) : crew.crewName.trim());
     setCrewMeta(previous => ({ ...previous, [normalizeSearchText(crew.crewName)]: { tag: crew.crewTag, colour: crew.crewColour } }));
     setQuery('');
+    onQueryChange?.('');
     setOpen(false);
   };
   const chooseTyped = () => choose({ crewName: term });
@@ -78,6 +79,7 @@ export default function CrewSearch({ id, value, onChange, disabled }) {
 
   const handleKeyDown = event => {
     if (event.key === 'Escape') {
+      if (open) event.stopPropagation();
       setOpen(false);
       setActive(-1);
       return;
@@ -115,7 +117,7 @@ export default function CrewSearch({ id, value, onChange, disabled }) {
           className="form-group__input" placeholder="Busca un crew o escribe su nombre" autoComplete="off" maxLength={100}
           value={query} disabled={disabled}
           onFocus={() => setOpen(true)}
-          onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); }}
+          onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value); setActive(-1); setOpen(true); }}
           onKeyDown={handleKeyDown} />
       </div>
       <div id={`${id}-results`} className="crew-search__results" hidden={!open || !term}>

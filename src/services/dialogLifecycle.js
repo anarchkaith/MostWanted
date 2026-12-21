@@ -23,6 +23,8 @@ export function activateDialog({ dialog, initialFocus, returnFocus, onClose }) {
   const onKeyDown = event => {
     if (state.stack.at(-1) !== entry) return;
     if (event.key === 'Escape') {
+      const expandedControl = doc.activeElement?.closest?.('[role="combobox"][aria-expanded="true"]');
+      if (expandedControl && dialog.contains(expandedControl)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       onClose();

@@ -99,6 +99,22 @@ test('an empty dialog remains a valid focus target and keyboard lock', () => {
   release();
 });
 
+test('Escape belongs to an expanded combobox before it closes the containing dialog', () => {
+  const f = fixture();
+  const control = f.element();
+  let expanded = true;
+  control.closest = selector => selector.includes('aria-expanded') && expanded ? control : null;
+  const dialog = f.dialog([control]);
+  let closes = 0;
+  const release = activateDialog({ dialog, onClose() { closes += 1; } });
+  assert.equal(f.key('Escape').defaultPrevented, false);
+  assert.equal(closes, 0);
+  expanded = false;
+  assert.equal(f.key('Escape').defaultPrevented, true);
+  assert.equal(closes, 1);
+  release();
+});
+
 test('CSS-invisible and inert controls cannot trap focus or receive initial focus', () => {
   const f = fixture();
   const hidden = f.element();

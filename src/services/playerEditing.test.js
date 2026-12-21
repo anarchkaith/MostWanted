@@ -21,3 +21,12 @@ test('explicit removals are sent only for known fields', () => {
     original: null, aliases: [], activeCrew: '', manualName: ' Player ', manualCrew: '',
   }), { manualName: 'Player' });
 });
+
+test('replacing or removing the manual crew does not change the historical crew', () => {
+  for (const manualCrew of ['humo patriotico23', '']) {
+    assert.deepEqual(playerInsightsChanges({
+      original: { ...original, activeCrew: 'Historical Crew', manualCrew: 'Old Crew' },
+      aliases: ['Alias'], activeCrew: 'Historical Crew', manualName: '', manualCrew,
+    }), { manualCrew });
+  }
+});

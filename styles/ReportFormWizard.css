@@ -1,5 +1,19 @@
 /* Report Form Wizard - Step-by-step interface */
 
+.player-editor { display: grid; gap: 20px; font-size: 1rem; }
+.player-editor__intro { margin: 0; color: var(--color-text-muted); line-height: 1.6; }
+.player-editor__fields { display: grid; gap: 20px; min-width: 0; margin: 0; padding: 0; border: 0; counter-reset: report-section; }
+.player-editor .rfm-panel { min-width: 0; }
+.player-editor .form-group__hint { margin: 8px 0 0; line-height: 1.5; }
+.player-editor .crew-search__results { position: relative; top: auto; max-height: 360px; }
+.player-editor__row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.player-editor__row > .mw-cyber-input { flex: 1 1 200px; min-width: 0; }
+.player-editor__aliases { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 16px; list-style: none; }
+.player-editor__aliases li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--surface-border); background: var(--surface-raised); overflow-wrap: anywhere; }
+.player-editor__aliases button { padding: 4px 8px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.player-editor__aliases button:focus-visible { outline: 2px solid var(--color-red-alert); outline-offset: 2px; }
+.player-editor__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; padding-top: 16px; border-top: 1px solid var(--surface-border); }
+
 .report-dialog {
   width: min(1600px, calc(100vw - 48px));
   max-width: 100%;
