@@ -200,6 +200,10 @@ npm run dev
 
 El servidor Vite arranca en `http://localhost:5180` por defecto (configurable con `VITE_DEV_PORT`). En desarrollo, Vite actúa como proxy hacia el backend Node en `server/index.js`.
 
+### Idiomas (en desarrollo)
+
+La traducción de la interfaz está incompleta y permanece desactivada por defecto. Para probar únicamente las pantallas migradas, ejecutar Vite con `VITE_I18N_PREVIEW=true`. La vista previa detecta el idioma del navegador, permite elegir inglés o español y guarda la elección en el navegador; muestra un aviso porque muchas pantallas, errores y fechas todavía no están traducidos. No traduce los reportes ni otros textos aportados por usuarios. No habilitar la vista previa en producción hasta completar y revisar toda la interfaz.
+
 Para producción:
 
 ```bash

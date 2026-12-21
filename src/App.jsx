@@ -24,8 +24,10 @@ import { isSearchLanding } from './services/appNavigation';
 import { mapWordpressReportToReporte } from './services/reportViewModel';
 import { resolvePlayerRid } from '../shared/playerIdentity';
 import { playerPath, readPlayerRoute } from './services/playerRoute';
+import { useLocale } from './i18n/LocaleProvider.jsx';
 
 function App() {
+  const { enabled: languagePreview, t } = useLocale();
   const [caseRevision, setCaseRevision] = useState(0);
   const [deskReset, setDeskReset] = useState(0);
   const [reportPlayer, setReportPlayer] = useState(null);
@@ -135,13 +137,13 @@ function App() {
     }
   };
 
-  if (isAuthCallback) return <main className="app-container app-loading"><Skeleton label="Iniciando sesión con Discord…" rows={6} /></main>;
-  if (!isValidPath) return <main className="desk-empty"><h1>Página no encontrada</h1><a href="/">Volver al inicio</a></main>;
+  if (isAuthCallback) return <main className="app-container app-loading"><Skeleton label={t('app.signingIn')} rows={6} /></main>;
+  if (!isValidPath) return <main className="desk-empty"><h1>{t('app.notFound')}</h1><a href="/">{t('app.home')}</a></main>;
 
   // Mostrar loading
   if (!isAuthChecked) {
     return (
-      <main className="app-container app-loading"><Skeleton label="Cargando sesión y despacho…" rows={8} /></main>
+      <main className="app-container app-loading"><Skeleton label={t('app.loadingSession')} rows={8} /></main>
     );
   }
 
@@ -186,9 +188,10 @@ function App() {
         search={!showSearchLanding && !isAdminScreen && personSearch}
         actions={<SessionActions user={user} isDemo={isDemo} canUseReports={canUseReports} isProfileScreen={isProfileScreen} onNavigate={navigate} onLogin={handleLogin} onHelp={() => setShowHelp(true)} />}
       />
+      {languagePreview && <p role="status">{t('language.preview')}</p>}
       {/* Modal de ayuda */}
       <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
-      {isLoading && reportId && !reporteSeleccionado && <Skeleton label="Cargando reporte…" rows={4} />}
+      {isLoading && reportId && !reporteSeleccionado && <Skeleton label={t('app.loadingReport')} rows={4} />}
       {sessionError && <p className="rfm-submit-error" role="alert">{sessionError}</p>}
       {user && expedienteId && <p className="rfm-submit-error" role="alert">Este enlace antiguo usa una numeración temporal que ya no está disponible. Busca al jugador o abre el enlace estable del reporte.</p>}
       {isAdminScreen && user && capabilities.viewAccounts && reportId && !reporteSeleccionado && <p className="rfm-submit-error" role="alert">Este reporte no está disponible en el archivo público. Puede estar sin publicar o haberse retirado. <a href="/admin" onClick={event => { event.preventDefault(); navigate('/admin'); }}>Volver al panel</a></p>}
@@ -196,8 +199,8 @@ function App() {
       {showSearchLanding ? (
         <main className="search-landing" aria-labelledby="search-landing-title">
           <div className="search-landing__content">
-            <h2 id="search-landing-title"><TerminalText text="Busca un jugador" /></h2>
-            <p>Consulta su ficha y sus reportes por nombre, alias o RID.</p>
+            <h2 id="search-landing-title"><TerminalText text={t('home.title')} /></h2>
+            <p>{t('home.description')}</p>
             {personSearch}
             {reportsError && <p className="rfm-submit-error" role="alert">{reportsError}</p>}
           </div>

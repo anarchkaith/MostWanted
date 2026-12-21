@@ -4,12 +4,14 @@ import { fetchArchiveSearch, mergePlayerMatches } from '../src/services/playerSe
 import CyberButtonLabel from './ui/CyberButtonLabel';
 import SpecialTextContent from './ui/SpecialTextContent';
 import Skeleton from './ui/Skeleton';
+import { useLocale } from '../src/i18n/LocaleProvider.jsx';
 
 function appendResults(current, incoming) {
   return [...new Map([...current, ...incoming].map(item => [`${item.rid}:${item.nickname}`, item])).values()];
 }
 
 export default function PersonSearch({ reports, knownPlayers, onSelect, revision }) {
+  const { t } = useLocale();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [remote, setRemote] = useState([]);
@@ -58,7 +60,7 @@ export default function PersonSearch({ reports, knownPlayers, onSelect, revision
     const deadline = setTimeout(() => {
       controller.abort();
       setLoading(false);
-      setWarnings(current => [...current, 'La búsqueda del archivo superó el tiempo de espera. Las coincidencias disponibles se conservan.']);
+      setWarnings(current => [...current, { key: 'search.timeout' }]);
     }, 12000);
     setLoading(true);
     const timer = setTimeout(async () => {
@@ -70,7 +72,7 @@ export default function PersonSearch({ reports, knownPlayers, onSelect, revision
         setHasMore(result.hasMore);
         setTotal(result.total);
       } catch (error) {
-        if (!controller.signal.aborted) setWarnings([error.message]);
+        if (!controller.signal.aborted) setWarnings([{ message: error.message }]);
       } finally {
         clearTimeout(deadline);
         if (!controller.signal.aborted) setLoading(false);
@@ -97,11 +99,11 @@ export default function PersonSearch({ reports, knownPlayers, onSelect, revision
   };
   return (
     <div className="person-search" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <form role="search" aria-label="Buscar jugadores, reportes y resúmenes" onSubmit={submit}>
-        <label htmlFor="person-search">Buscar en MostWanted</label>
+      <form role="search" aria-label={t('search.formLabel')} onSubmit={submit}>
+        <label htmlFor="person-search">{t('search.label')}</label>
         <div className="person-search__row">
           <div className="cyber-input-full mw-cyber-input">
-            <input id="person-search" type="search" role="combobox" aria-label="Nombre, RID o palabras clave" aria-autocomplete="list" aria-expanded={open && Boolean(term)} aria-controls="person-search-results" aria-activedescendant={open && active >= 0 && active < resultLimit && matches[active] ? `person-match-${active}` : undefined} value={query} maxLength={100} autoComplete="off" placeholder="Nombre, RID o texto…" onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); }} onKeyDown={event => {
+            <input id="person-search" type="search" role="combobox" aria-label={t('search.inputLabel')} aria-autocomplete="list" aria-expanded={open && Boolean(term)} aria-controls="person-search-results" aria-activedescendant={open && active >= 0 && active < resultLimit && matches[active] ? `person-match-${active}` : undefined} value={query} maxLength={100} autoComplete="off" placeholder={t('search.placeholder')} onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); }} onKeyDown={event => {
               if (event.key === 'Escape') { setOpen(false); setActive(-1); }
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -115,30 +117,30 @@ export default function PersonSearch({ reports, knownPlayers, onSelect, revision
               }
             }} />
           </div>
-          <button type="submit" className="cyber-button-small mw-cyber-button" disabled={!term}><CyberButtonLabel>Buscar</CyberButtonLabel></button>
+          <button type="submit" className="cyber-button-small mw-cyber-button" disabled={!term}><CyberButtonLabel>{t('search.submit')}</CyberButtonLabel></button>
         </div>
       </form>
       <div ref={resultsRef} className="person-search__results" hidden={!open || !term}>
-        <div id="person-search-results" role="listbox" aria-label="Personas encontradas">
+        <div id="person-search-results" role="listbox" aria-label={t('search.resultsLabel')}>
           {matches.slice(0, resultLimit).map((player, index) => <button type="button" role="option" aria-selected={active === index} id={`person-match-${index}`} key={player.key} onMouseDown={event => event.preventDefault()} onClick={() => choose(player)}>
             <strong translate="no"><SpecialTextContent>{player.nickname || `RID ${player.rid}`}</SpecialTextContent></strong>
-            <span><SpecialTextContent>{player.rid ? `RID ${player.rid}` : 'Solo nombre'}{player.count > 0 ? ` · ${player.count} reporte(s)` : ''}</SpecialTextContent></span>
-            {player.names.length > 0 && <span><SpecialTextContent>Otros nombres: {player.names.join(', ')}</SpecialTextContent></span>}
+            <span><SpecialTextContent>{player.rid ? `RID ${player.rid}` : t('search.nameOnly')}{player.count > 0 ? ` · ${t(player.count === 1 ? 'search.reportCount.one' : 'search.reportCount.other', { count: player.count })}` : ''}</SpecialTextContent></span>
+            {player.names.length > 0 && <span><SpecialTextContent>{t('search.otherNames', { names: player.names.join(', ') })}</SpecialTextContent></span>}
           </button>)}
         </div>
-        {loading && <Skeleton label="Buscando en reportes y resúmenes…" rows={2} />}
-        {!loading && !matches.length && <p role="status">Sin coincidencias en el archivo disponible.</p>}
-        {matches.length > 1 && <p className="person-search__instruction">Selecciona al jugador.</p>}
+        {loading && <Skeleton label={t('search.loading')} rows={2} />}
+        {!loading && !matches.length && <p role="status">{t('search.empty')}</p>}
+        {matches.length > 1 && <p className="person-search__instruction">{t('search.choose')}</p>}
         {!warnings.length && (matches.length > resultLimit || hasMore) && <button type="button" className="person-search__load-more" disabled={loading} onClick={() => {
           if (matches.length <= resultLimit && hasMore) setPage(value => value + 1);
           setResultLimit(value => value + 12);
-        }}>Mostrar más coincidencias ({Math.min(resultLimit, matches.length)} de {Math.max(total, matches.length)})</button>}
+        }}>{t('search.more', { shown: Math.min(resultLimit, matches.length), total: Math.max(total, matches.length) })}</button>}
         {!matches.length && <button type="button" className="person-search__external-lookup" onClick={() => choose({ nickname: /^\d+$/.test(term) ? '' : term, rid: /^\d+$/.test(term) ? term : '' })}>
-          Consultar perfil externo: <SpecialTextContent>{term}</SpecialTextContent>
+          {t('search.external')} <SpecialTextContent>{term}</SpecialTextContent>
         </button>}
         {warnings.length > 0 && <>
-          <p role="alert">{warnings.join(' · ')}</p>
-          <button type="button" disabled={loading} onClick={() => setRetry(value => value + 1)}>Reintentar búsqueda del archivo</button>
+          <p role="alert">{warnings.map(warning => warning.key ? t(warning.key) : warning.message).join(' · ')}</p>
+          <button type="button" disabled={loading} onClick={() => setRetry(value => value + 1)}>{t('search.retry')}</button>
         </>}
       </div>
     </div>
